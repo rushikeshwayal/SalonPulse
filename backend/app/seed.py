@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from .models import (
     AuditLog, Barber, Branch, Customer, CustomerRating, Feedback, MessageLog,
     RecoveryTask, StaffUser, Visit, VisitService, Organization, OrganizationMembership,
+    Service,
 )
 from .common.projections.formatting import message_for
 def _ensure_legacy_organization(db: Session) -> Organization:
@@ -81,9 +82,9 @@ def seed(db: Session, reset: bool = False):
     if not branches:
         branches = [
             Branch(organization_id=organization.id, name="The Gentlemen's Club — Koregaon Park", location="Pune"),
-            Branch(name="The Gentlemen's Club — Viman Nagar", location="Pune"),
-            Branch(name="The Gentlemen's Club — Baner", location="Pune"),
-            Branch(name="The Gentlemen's Club — Kalyani Nagar", location="Pune"),
+            Branch(organization_id=organization.id, name="The Gentlemen's Club — Viman Nagar", location="Pune"),
+            Branch(organization_id=organization.id, name="The Gentlemen's Club — Baner", location="Pune"),
+            Branch(organization_id=organization.id, name="The Gentlemen's Club — Kalyani Nagar", location="Pune"),
         ]
         db.add_all(branches)
         db.flush()
@@ -104,14 +105,24 @@ def seed(db: Session, reset: bool = False):
         # Seed customers are fictional; keep phone fields empty instead of using fake,
         # potentially callable numbers. Real customer details are entered in the form.
         Customer(organization_id=organization.id, name="Aditya Shah", phone="", location="Viman Nagar", messaging_consent=True),
-        Customer(name="Neel Joshi", phone="", location="Kalyani Nagar", messaging_consent=True),
-        Customer(name="Samir Desai", phone="", location="Koregaon Park", messaging_consent=True),
-        Customer(name="Riya Demo", phone="", location="Kharadi", messaging_consent=True),
-        Customer(name="Vikram Rao", phone="", location="Wagholi", messaging_consent=False),
-        Customer(name="Kunal Mehta", phone="", location="Baner", messaging_consent=True),
+        Customer(organization_id=organization.id, name="Neel Joshi", phone="", location="Kalyani Nagar", messaging_consent=True),
+        Customer(organization_id=organization.id, name="Samir Desai", phone="", location="Koregaon Park", messaging_consent=True),
+        Customer(organization_id=organization.id, name="Riya Demo", phone="", location="Kharadi", messaging_consent=True),
+        Customer(organization_id=organization.id, name="Vikram Rao", phone="", location="Wagholi", messaging_consent=False),
+        Customer(organization_id=organization.id, name="Kunal Mehta", phone="", location="Baner", messaging_consent=True),
     ]
     db.add_all(barbers + customers)
     db.flush()
+
+    if not db.query(Service).filter_by(organization_id=organization.id).first():
+        db.add_all([
+            Service(organization_id=organization.id, name="Haircut", default_price=300, default_duration_minutes=30, sort_order=1),
+            Service(organization_id=organization.id, name="Beard Trim", default_price=150, default_duration_minutes=20, sort_order=2),
+            Service(organization_id=organization.id, name="Haircut + Beard", default_price=450, default_duration_minutes=45, sort_order=3),
+            Service(organization_id=organization.id, name="Hair Wash", default_price=100, default_duration_minutes=15, sort_order=4),
+            Service(organization_id=organization.id, name="Hair Color", default_price=700, default_duration_minutes=60, sort_order=5),
+        ])
+        db.flush()
 
     now = datetime.utcnow()
     samples = [
