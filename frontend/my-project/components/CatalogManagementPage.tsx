@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, money } from "@/lib/api";
 import type { Branch, ServiceCatalogItem } from "@/lib/types";
 
@@ -220,7 +220,7 @@ export default function CatalogManagementPage() {
     }
   }
 
-  async function createOrganizationService(event: React.FormEvent<HTMLFormElement>) {
+  async function createOrganizationService(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const price = Number(newService.default_price);
     const duration = Number(newService.default_duration_minutes);
