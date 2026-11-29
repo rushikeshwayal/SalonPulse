@@ -34,9 +34,10 @@ async def _is_rate_limited(key: str, limit: int, window: int) -> bool:
             if _redis is None:
                 from redis.asyncio import Redis
                 _redis = Redis.from_url(RATE_LIMIT_REDIS_URL, decode_responses=True)
-            count = await _redis.incr(key)
-            if count == 1:
-                await _redis.expire(key, window)
+            async with _redis.pipeline(transaction=True) as pipe:
+                pipe.incr(key)
+                pipe.expire(key, window)
+                count, _ = await pipe.execute()
             return count > limit
         except Exception:
             # Fail closed: a production request must not bypass throttling if
@@ -90,7 +91,7 @@ def install_auth_middleware(app: FastAPI) -> None:
                     content={"detail": "Too many sign-in attempts. Try again in 15 minutes."},
                     headers={"Retry-After": str(_LOGIN_WINDOW_SECONDS)},
                 )
-        elif path.startswith("/api/") and path != "/api/health":
+        elif path not in public_paths and not path.startswith("/static/"):
             authorization = request.headers.get("authorization", "")
             token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
             identity = hashlib.sha256(token.encode()).hexdigest() if token else client_ip
@@ -107,9 +108,6 @@ def install_auth_middleware(app: FastAPI) -> None:
             if path == "/api/auth/login" and response.status_code == 200:
                 await _clear_login_failures(login_key)
             return response
-
-        if not path.startswith("/api/"):
-            return await call_next(request)
 
         auth_header = request.headers.get("authorization", "")
         token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
