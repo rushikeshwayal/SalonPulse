@@ -1,4 +1,4 @@
-"""Shared per-customer visit sequence across the complete visit history."""
+"""Shared per-customer visit sequence within an organization."""
 
 from __future__ import annotations
 
@@ -7,14 +7,10 @@ from sqlalchemy.orm import Session
 from ..models import Visit
 
 
-def visit_sequence_by_id(db: Session) -> dict[int, tuple[int, int, bool]]:
-    """Map visit ID to (visit number, customer visit count, is latest visit).
-
-    Sequence across all visits, independent of the caller's role or page limit.
-    """
-    history_rows = db.query(Visit.id, Visit.customer_id).order_by(
-        Visit.completed_at.desc(), Visit.id.desc()
-    ).all()
+def visit_sequence_by_id(db: Session, organization_id: int) -> dict[int, tuple[int, int, bool]]:
+    history_rows = db.query(Visit.id, Visit.customer_id).filter(
+        Visit.organization_id == organization_id
+    ).order_by(Visit.completed_at.desc(), Visit.id.desc()).all()
     per_customer: dict[int, list[int]] = {}
     for visit_id, customer_id in history_rows:
         per_customer.setdefault(customer_id, []).append(visit_id)
