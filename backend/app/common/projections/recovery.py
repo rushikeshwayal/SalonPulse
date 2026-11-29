@@ -14,6 +14,7 @@ def task_rows(db: Session, user: dict, limit: int = 20) -> list[dict]:
     ).join(Branch, Branch.id == Visit.branch_id).join(
         Barber, Barber.id == Visit.barber_id
     )
+    query = query.filter(Visit.organization_id == user["organization_id"])
     if user["role"] == "barber":
         query = query.filter(Visit.barber_id == user["barber_id"])
     rows = query.order_by(RecoveryTask.created_at.desc()).limit(limit).all()
