@@ -390,3 +390,65 @@ def test_owner_and_barber_apis_are_grouped_and_role_protected():
         assert client.get("/api/barber/visits").status_code == 200
         assert client.get("/api/owner/home").status_code == 403
         assert client.get("/api/owner/finance").status_code == 403
+
+
+def test_organization_catalog_branch_price_override_and_availability():
+    with TestClient(app) as client:
+        login_as(client, "owner")
+        client.post("/api/demo/reset")
+        branches = client.get("/api/owner/catalog/branches").json()
+        assert len(branches) >= 2
+
+        default_catalog = client.get(
+            "/api/owner/catalog/services", params={"branch_id": branches[0]["id"]}
+        ).json()
+        haircut = next(service for service in default_catalog if service["name"] == "Haircut")
+        assert haircut["price"] == 300
+
+        override = client.put(
+            f"/api/owner/catalog/branches/{branches[0]['id']}/services/{haircut['id']}",
+            json={"price": 350, "duration_minutes": 40, "is_available": True},
+        )
+        assert override.status_code == 200, override.text
+        branch_a = client.get(
+            "/api/owner/catalog/services", params={"branch_id": branches[0]["id"]}
+        ).json()
+        branch_b = client.get(
+            "/api/owner/catalog/services", params={"branch_id": branches[1]["id"]}
+        ).json()
+        assert next(item for item in branch_a if item["id"] == haircut["id"])["price"] == 350
+        assert next(item for item in branch_b if item["id"] == haircut["id"])["price"] == 300
+
+        barber = next(
+            item for item in client.get("/api/owner/catalog/barbers").json()
+            if item["branch_id"] == branches[0]["id"]
+        )
+        visit = client.post("/api/owner/visits", json={
+            "customer_name": "Catalog Price Test",
+            "customer_phone": "9876500099",
+            "branch_id": branches[0]["id"],
+            "barber_id": barber["id"],
+            "services": [{
+                "service_id": haircut["id"], "service_name": "Haircut",
+                "quantity": 1, "unit_price": 1,
+            }],
+        })
+        assert visit.status_code == 201, visit.text
+        assert visit.json()["visit"]["amount"] == 350
+
+        disabled = client.put(
+            f"/api/owner/catalog/branches/{branches[0]['id']}/services/{haircut['id']}",
+            json={"price": 350, "is_available": False},
+        )
+        assert disabled.status_code == 200
+        rejected = client.post("/api/owner/visits", json={
+            "customer_name": "Unavailable Service Test",
+            "customer_phone": "9876500098",
+            "branch_id": branches[0]["id"],
+            "barber_id": barber["id"],
+            "services": [{
+                "service_id": haircut["id"], "service_name": "Haircut",
+                "quantity": 1, "unit_price": 350,
+            }],
+        })
+        assert rejected.status_code == 400
