@@ -15,6 +15,7 @@ def visit_rows(db: Session, user: dict, limit: int = 20) -> list[dict]:
     ).outerjoin(Feedback, Feedback.visit_id == Visit.id).outerjoin(
         CustomerRating, CustomerRating.visit_id == Visit.id
     )
+    query = query.filter(Visit.organization_id == user["organization_id"])
     if user["role"] == "barber":
         query = query.filter(Visit.barber_id == user["barber_id"])
     rows = query.order_by(Visit.completed_at.desc(), Visit.id.desc()).limit(limit).all()
