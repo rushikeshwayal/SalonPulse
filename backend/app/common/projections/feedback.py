@@ -14,6 +14,7 @@ def feedback_rows(db: Session, user: dict, limit: int = 20) -> list[dict]:
     ).join(Barber, Barber.id == Visit.barber_id).outerjoin(
         RecoveryTask, RecoveryTask.feedback_id == Feedback.id
     )
+    query = query.filter(Visit.organization_id == user["organization_id"])
     if user["role"] == "barber":
         query = query.filter(Visit.barber_id == user["barber_id"])
     rows = query.order_by(Feedback.created_at.desc()).limit(limit).all()
