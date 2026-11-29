@@ -3,7 +3,7 @@ import {FormEvent,useEffect,useMemo,useState} from "react";
 import {Plus,Trash2,X} from "@/components/icons";
 import {api,fromLocalDateTimeInput,toLocalDateTimeInput} from "@/lib/api";
 import {useCustomerSearch} from "@/hooks/useCustomerSearch";
-import type {Barber,Branch,Customer,ServiceCatalogItem,Visit} from "@/lib/types";
+import type {Barber,Branch,ServiceCatalogItem,Visit} from "@/lib/types";
 interface Line{service_name:string;quantity:number;unit_price:number;}
 interface Props{visit?:Visit|null;branches:Branch[];barbers:Barber[];catalog:ServiceCatalogItem[];userBarberId?:number|null;onClose:()=>void;onSaved:()=>Promise<void>|void;}
 export default function VisitEditor({visit,branches,barbers,catalog,userBarberId,onClose,onSaved}:Props){
