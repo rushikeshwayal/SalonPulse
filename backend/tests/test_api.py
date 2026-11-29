@@ -398,9 +398,11 @@ def test_organization_catalog_branch_price_override_and_availability():
         client.post("/api/demo/reset")
         branches = client.get("/api/owner/catalog/branches").json()
         assert len(branches) >= 2
+        branch_a = next(row for row in branches if row["id"] == 1)
+        branch_b = next(row for row in branches if row["id"] == 2)
 
         default_catalog = client.get(
-            "/api/owner/catalog/services", params={"branch_id": branches[0]["id"]}
+            "/api/owner/catalog/services", params={"branch_id": branch_a["id"]}
         ).json()
         haircut = next(service for service in default_catalog if service["name"] == "Haircut")
         assert haircut["price"] == 300
@@ -411,10 +413,10 @@ def test_organization_catalog_branch_price_override_and_availability():
         )
         assert override.status_code == 200, override.text
         branch_a = client.get(
-            "/api/owner/catalog/services", params={"branch_id": branches[0]["id"]}
+            "/api/owner/catalog/services", params={"branch_id": branch_a["id"]}
         ).json()
         branch_b = client.get(
-            "/api/owner/catalog/services", params={"branch_id": branches[1]["id"]}
+            "/api/owner/catalog/services", params={"branch_id": branch_b["id"]}
         ).json()
         assert next(item for item in branch_a if item["id"] == haircut["id"])["price"] == 350
         assert next(item for item in branch_b if item["id"] == haircut["id"])["price"] == 300
@@ -430,12 +432,12 @@ def test_organization_catalog_branch_price_override_and_availability():
         login_as(client, "owner")
         barber = next(
             item for item in client.get("/api/owner/catalog/barbers").json()
-            if item["branch_id"] == branches[0]["id"]
+            if item["branch_id"] == branch_a["id"]
         )
         visit = client.post("/api/owner/visits", json={
             "customer_name": "Catalog Price Test",
             "customer_phone": "9876500099",
-            "branch_id": branches[0]["id"],
+            "branch_id": branch_a["id"],
             "barber_id": barber["id"],
             "services": [{
                 "service_id": haircut["id"], "service_name": "Haircut",
@@ -453,7 +455,7 @@ def test_organization_catalog_branch_price_override_and_availability():
         rejected = client.post("/api/owner/visits", json={
             "customer_name": "Unavailable Service Test",
             "customer_phone": "9876500098",
-            "branch_id": branches[0]["id"],
+            "branch_id": branch_a["id"],
             "barber_id": barber["id"],
             "services": [{
                 "service_id": haircut["id"], "service_name": "Haircut",
