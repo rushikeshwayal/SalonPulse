@@ -117,7 +117,7 @@ def custom_openapi():
         "description": "Enter your SalonPulse username or email and password. Swagger obtains and attaches the JWT automatically.",
     }
     for path, path_item in schema.get("paths", {}).items():
-        if not path.startswith("/api/") or path in {"/api/auth/login", "/api/health"}:
+        if not path.startswith("/api/") or path in {"/api/auth/login", "/api/auth/token", "/api/health"}:
             continue
         for operation in path_item.values():
             if isinstance(operation, dict) and "responses" in operation:
