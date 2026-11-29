@@ -72,6 +72,13 @@ These are targeted lifecycle fixes, not a redesign of the authentication model. 
 - Trace imports, routes, deployment roots, and Vercel configuration before deleting files or packages.
 - Keep legacy frontend assets until their usage is conclusively ruled out.
 
+### 2.5 Dead-code, dependency, and deployment review
+- The Next.js app is deployed as a separate Vercel project according to its README (`salon-pulse-next`), and its frontend requests are proxied to the FastAPI origin.
+- The repository-level Vercel configuration still points at the Python serverless entrypoint. FastAPI's `/` route serves `frontend/index.html`, and `/static` serves the legacy `frontend/` assets. The root README and backend deployment therefore still describe/use the legacy static UI.
+- Conclusion: the static frontend is **not dead code** based on the current deployment wiring. Do not delete `frontend/index.html`, `frontend/app.js`, `frontend/styles.css`, or the static-serving backend routes as part of this phase.
+- The Next.js package currently has a compact dependency set; no package removal is justified from the inspected manifest. Keep the lockfile and installed versions aligned.
+- No speculative dependency upgrades or deployment-root changes were made.
+
 ## Validation checklist
 
 - [ ] `npm run lint`
