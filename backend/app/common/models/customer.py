@@ -1,4 +1,4 @@
-"""Customer ORM model."""
+"""Organization-owned customer ORM model."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from ...database import Base
 class Customer(Base):
     __tablename__ = "customers"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"))
     name: Mapped[str] = mapped_column(String(120))
     phone: Mapped[str] = mapped_column(String(40), default="")
     location: Mapped[str] = mapped_column(String(160), default="")
