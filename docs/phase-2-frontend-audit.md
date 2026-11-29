@@ -93,6 +93,14 @@ These are targeted lifecycle fixes, not a redesign of the authentication model. 
 - The Next.js package currently has a compact dependency set; no package removal is justified from the inspected manifest. Keep the lockfile and installed versions aligned.
 - No speculative dependency upgrades or deployment-root changes were made.
 
+### 2.5 Dead-code and dependency review
+
+- Confirmed the legacy `frontend/index.html`, `frontend/app.js`, and `frontend/styles.css` are still served by FastAPI: `backend/app/common/system/route.py` returns the legacy index at `/`, and `backend/app/main.py` mounts the directory at `/static`.
+- `vercel.json` includes `frontend/**` in the Python serverless function bundle, so removing those files would break the FastAPI root fallback/static assets even though the separate `salon-pulse-next` project is the production UI.
+- Updated the root README to distinguish the Next.js production frontend from the retained legacy fallback. No legacy assets were deleted.
+- Reviewed frontend dependencies against configuration: `@tailwindcss/postcss` is used by PostCSS config, `@tailwindcss/turbopack` by `next.config.ts`, Next/React are application runtime dependencies, and ESLint/TypeScript/Tailwind packages are used by tooling/config. No safe dependency removal was identified.
+- No dead-code deletion or dependency pruning is justified by the current evidence. Revisit the legacy fallback only after the FastAPI root route and deployment contract are intentionally migrated.
+
 ## Validation checklist
 
 - [ ] `npm run lint`
