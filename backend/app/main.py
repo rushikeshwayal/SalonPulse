@@ -19,6 +19,7 @@ from .models import (
 )
 from .security import hash_password
 from .seed import seed
+from .sqlite_migrations import upgrade_local_sqlite_schema
 from .common.auth.route import router as auth_router
 from .common.system.route import router as system_router
 from .owner.home.route import router as owner_home_router
@@ -108,5 +109,6 @@ def startup() -> None:
     # introspection and demo-seed queries on every serverless cold start.
     if DATABASE_URL.startswith("sqlite:"):
         Base.metadata.create_all(bind=engine)
+        upgrade_local_sqlite_schema(engine)
         with SessionLocal() as db:
             seed(db)
