@@ -43,6 +43,13 @@ These are targeted lifecycle fixes, not a redesign of the authentication model. 
 - Kept `VisitEditor` cohesive for now: customer selection, branch/barber selection, catalog resolution, and visit correction payloads are coupled by the workflow. A mechanical split would add prop plumbing without a clear ownership improvement.
 - `CatalogManagementPage` already has a distinct local `Field` control and separate organization/branch draft types; no additional extraction is justified yet.
 
+### 2.3 Feature component boundaries
+
+- Extracted debounced customer lookup from `VisitEditor` into `hooks/useCustomerSearch.ts`.
+- The hook owns the debounce timer, request cancellation guard, current-query result, loading state, and search error. The editor retains customer selection and visit-form state.
+- This is a focused boundary: it removes request lifecycle details from the large form without moving pricing, visit payload construction, or server-authoritative validation out of the editor/backend contract.
+- Catalog management was reviewed; its field control is currently local to one screen, so it was not promoted into a shared component without a second real consumer.
+
 ### 2.4 Consistent async UI patterns
 - Added `hooks/useApiResource.ts` for the repeated read-only request lifecycle (data, loading, error, and stale-response cleanup).
 - Adopted it in feedback inbox, audit log, and barber notifications. Mutation-heavy catalog and visit flows remain local because their saving state and post-save refresh behavior are feature-specific.
