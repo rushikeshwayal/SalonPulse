@@ -7,6 +7,7 @@ compatibility period.
 """
 
 from fastapi import FastAPI
+from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 
 from . import models as _models  # noqa: F401
@@ -19,6 +20,7 @@ from .models import (
 )
 from .security import hash_password
 from .seed import seed
+from .sqlite_migrations import upgrade_local_sqlite_schema
 from .common.auth.route import router as auth_router
 from .common.system.route import router as system_router
 from .owner.home.route import router as owner_home_router
@@ -93,6 +95,40 @@ for panel_router in (
 ):
     app.include_router(panel_router)
 
+def custom_openapi():
+    """Expose the middleware-enforced bearer requirement in Swagger/OpenAPI."""
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        routes=app.routes,
+        tags=OPENAPI_TAGS,
+    )
+    schema.setdefault("components", {}).setdefault("securitySchemes", {})["BearerAuth"] = {
+        "type": "oauth2",
+        "flows": {
+            "password": {
+                "tokenUrl": "/api/auth/token",
+                "scopes": {},
+            }
+        },
+        "description": "Enter your SalonPulse username or email and password. Swagger obtains and attaches the JWT automatically.",
+    }
+    for path, path_item in schema.get("paths", {}).items():
+        if not path.startswith("/api/") or path in {"/api/auth/login", "/api/auth/token", "/api/health"}:
+            continue
+        for operation in path_item.values():
+            if isinstance(operation, dict) and "responses" in operation:
+                operation["security"] = [{"BearerAuth": []}]
+    app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = custom_openapi
+
+
 # Compatibility routes preserve the former /api/* contract for scripts/integrations.
 # The browser app now uses /api/owner/* and /api/barber/* paths; legacy entries are
 # intentionally excluded from OpenAPI to avoid duplicate, role-ambiguous documentation.
@@ -108,5 +144,6 @@ def startup() -> None:
     # introspection and demo-seed queries on every serverless cold start.
     if DATABASE_URL.startswith("sqlite:"):
         Base.metadata.create_all(bind=engine)
+        upgrade_local_sqlite_schema(engine)
         with SessionLocal() as db:
             seed(db)

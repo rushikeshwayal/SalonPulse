@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 
 class VisitServiceInput(BaseModel):
+    service_id: Optional[int] = None
     service_name: str = Field(min_length=2, max_length=120)
     quantity: int = Field(ge=1, le=50)
     unit_price: float = Field(ge=0, le=100000)

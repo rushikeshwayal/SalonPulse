@@ -8,9 +8,33 @@ from sqlalchemy.orm import Session
 
 from .models import (
     AuditLog, Barber, Branch, Customer, CustomerRating, Feedback, MessageLog,
-    RecoveryTask, StaffUser, Visit, VisitService,
+    RecoveryTask, StaffUser, Visit, VisitService, Organization, OrganizationMembership,
+    Service,
 )
-from .services import message_for
+from .common.projections.formatting import message_for
+def _ensure_legacy_organization(db: Session) -> Organization:
+    organization = db.query(Organization).order_by(Organization.id).first()
+    if not organization:
+        organization = Organization(name="SalonPulse Demo Organization")
+        db.add(organization)
+        db.flush()
+    return organization
+
+
+def _ensure_owner_memberships(db: Session) -> None:
+    organization = _ensure_legacy_organization(db)
+    owners = db.query(StaffUser).filter(StaffUser.role == "owner").all()
+    for owner in owners:
+        membership = db.query(OrganizationMembership).filter_by(
+            organization_id=organization.id, staff_user_id=owner.id
+        ).first()
+        if not membership:
+            db.add(OrganizationMembership(
+                organization_id=organization.id, staff_user_id=owner.id, role="owner"
+            ))
+    db.commit()
+
+
 def seed_demo_users(db: Session) -> None:
     seeds = [
         ("owner", "owner@salonpulse.demo", "SalonPulse Owner", "owner", None,
@@ -39,9 +63,11 @@ def seed_demo_users(db: Session) -> None:
                 is_active=True, must_change_password=True,
             ))
     db.commit()
+    _ensure_owner_memberships(db)
 
 
 def seed(db: Session, reset: bool = False):
+    organization = _ensure_legacy_organization(db)
     if reset:
         # Delete demo rows in FK-safe order. Never drop/recreate production tables,
         # which would discard database grants and Row Level Security settings.
@@ -55,10 +81,10 @@ def seed(db: Session, reset: bool = False):
     branches = db.query(Branch).order_by(Branch.id).all()
     if not branches:
         branches = [
-            Branch(name="The Gentlemen's Club — Koregaon Park", location="Pune"),
-            Branch(name="The Gentlemen's Club — Viman Nagar", location="Pune"),
-            Branch(name="The Gentlemen's Club — Baner", location="Pune"),
-            Branch(name="The Gentlemen's Club — Kalyani Nagar", location="Pune"),
+            Branch(organization_id=organization.id, name="The Gentlemen's Club — Koregaon Park", location="Pune"),
+            Branch(organization_id=organization.id, name="The Gentlemen's Club — Viman Nagar", location="Pune"),
+            Branch(organization_id=organization.id, name="The Gentlemen's Club — Baner", location="Pune"),
+            Branch(organization_id=organization.id, name="The Gentlemen's Club — Kalyani Nagar", location="Pune"),
         ]
         db.add_all(branches)
         db.flush()
@@ -78,15 +104,25 @@ def seed(db: Session, reset: bool = False):
     customers = [
         # Seed customers are fictional; keep phone fields empty instead of using fake,
         # potentially callable numbers. Real customer details are entered in the form.
-        Customer(name="Aditya Shah", phone="", location="Viman Nagar", messaging_consent=True),
-        Customer(name="Neel Joshi", phone="", location="Kalyani Nagar", messaging_consent=True),
-        Customer(name="Samir Desai", phone="", location="Koregaon Park", messaging_consent=True),
-        Customer(name="Riya Demo", phone="", location="Kharadi", messaging_consent=True),
-        Customer(name="Vikram Rao", phone="", location="Wagholi", messaging_consent=False),
-        Customer(name="Kunal Mehta", phone="", location="Baner", messaging_consent=True),
+        Customer(organization_id=organization.id, name="Aditya Shah", phone="", location="Viman Nagar", messaging_consent=True),
+        Customer(organization_id=organization.id, name="Neel Joshi", phone="", location="Kalyani Nagar", messaging_consent=True),
+        Customer(organization_id=organization.id, name="Samir Desai", phone="", location="Koregaon Park", messaging_consent=True),
+        Customer(organization_id=organization.id, name="Riya Demo", phone="", location="Kharadi", messaging_consent=True),
+        Customer(organization_id=organization.id, name="Vikram Rao", phone="", location="Wagholi", messaging_consent=False),
+        Customer(organization_id=organization.id, name="Kunal Mehta", phone="", location="Baner", messaging_consent=True),
     ]
     db.add_all(barbers + customers)
     db.flush()
+
+    if not db.query(Service).filter_by(organization_id=organization.id).first():
+        db.add_all([
+            Service(organization_id=organization.id, name="Haircut", default_price=300, default_duration_minutes=30, sort_order=1),
+            Service(organization_id=organization.id, name="Beard Trim", default_price=150, default_duration_minutes=20, sort_order=2),
+            Service(organization_id=organization.id, name="Haircut + Beard", default_price=450, default_duration_minutes=45, sort_order=3),
+            Service(organization_id=organization.id, name="Hair Wash", default_price=100, default_duration_minutes=15, sort_order=4),
+            Service(organization_id=organization.id, name="Hair Color", default_price=700, default_duration_minutes=60, sort_order=5),
+        ])
+        db.flush()
 
     now = datetime.utcnow()
     samples = [
@@ -100,7 +136,7 @@ def seed(db: Session, reset: bool = False):
     ]
     for ci, bi, barber_index, service, amount, days, rating, comment in samples:
         v = Visit(
-            customer_id=customers[ci].id, branch_id=branches[bi].id, barber_id=barbers[barber_index].id,
+            organization_id=organization.id, customer_id=customers[ci].id, branch_id=branches[bi].id, barber_id=barbers[barber_index].id,
             service_name=service, amount=amount, completed_at=now - timedelta(days=days),
             feedback_requested=True,
         )

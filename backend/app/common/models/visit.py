@@ -1,4 +1,4 @@
-"""Visit ORM model."""
+"""Organization-scoped visit ORM model."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from ...database import Base
 class Visit(Base):
     __tablename__ = "visits"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"))
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
     branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id"))
     barber_id: Mapped[int] = mapped_column(ForeignKey("barbers.id"))

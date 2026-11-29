@@ -4,6 +4,21 @@ export interface AuthResult { access_token:string; token_type:string; expires_in
 export interface Branch { id:number; name:string; location?:string; address?:string; }
 export interface Barber { id:number; name:string; branch_id:number; is_active?:boolean; }
 export interface ServiceCatalogItem { name:string; default_price:number; }
+export interface ManagedCatalogService extends ServiceCatalogItem {
+ id:number;
+ description?:string;
+ category?:string;
+ price:number;
+ price_override:number|null;
+ uses_default_price:boolean;
+ default_duration_minutes:number;
+ duration_minutes:number;
+ duration_override_minutes:number|null;
+ uses_default_duration:boolean;
+ is_available:boolean;
+ is_active:boolean;
+ branch_id:number|null;
+}
 export interface Customer { id:number; name:string; phone?:string; location?:string; visit_count:number; last_visit?:string|null; }
 export interface ServiceLine { id?:number; service_name:string; quantity:number; unit_price:number; line_total:number; }
 export interface Visit { id:number; customer_id:number; customer_name:string; customer_phone?:string; customer_location?:string; branch_id:number; branch_name:string; barber_id:number; barber_name:string; service_name:string; amount:number; completed_at:string; service_items?:ServiceLine[]; feedback_received?:boolean; feedback_requested?:boolean; rating?:number|null; feedback_comment?:string|null; feedback_created_at?:string|null; customer_rating?:number|null; customer_rating_note?:string; visit_number?:number; visit_count?:number; is_latest_visit?:boolean; can_edit?:boolean; }

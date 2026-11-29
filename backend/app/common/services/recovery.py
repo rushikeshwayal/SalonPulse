@@ -1,10 +1,13 @@
-"""Recovery queue query and update business operations."""
+"""Organization-scoped recovery queue operations."""
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
-from ...models import RecoveryTask
+
+from ...models import Feedback, RecoveryTask, Visit
 from ...schemas import RecoveryUpdate
-from ...services import add_audit, task_json, task_rows
+from ..projections.audit import add_audit
+from ..projections.recovery import task_rows
+from ..projections.serializers import task_json
 
 
 def list_tasks(db: Session, user: dict, status: str | None = None, limit: int = 20) -> list[dict]:
@@ -17,7 +20,12 @@ def list_tasks(db: Session, user: dict, status: str | None = None, limit: int = 
 
 
 def update_task(db: Session, user: dict, task_id: int, payload: RecoveryUpdate) -> dict:
-    task = db.get(RecoveryTask, task_id)
+    task = db.query(RecoveryTask).join(
+        Feedback, Feedback.id == RecoveryTask.feedback_id
+    ).join(Visit, Visit.id == Feedback.visit_id).filter(
+        RecoveryTask.id == task_id,
+        Visit.organization_id == user["organization_id"],
+    ).first()
     if not task:
         raise HTTPException(404, detail="Recovery task not found.")
     before = task_json(db, task)

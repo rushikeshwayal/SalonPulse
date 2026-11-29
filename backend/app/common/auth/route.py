@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
@@ -13,18 +14,17 @@ from ...schemas import ChangePasswordRequest, LoginRequest
 from ...security import (
     TOKEN_TTL_SECONDS, actor_view, create_access_token, hash_password, verify_password,
 )
-from ...services import add_audit
+from ..projections.audit import add_audit
 
 router = APIRouter(tags=["Common / Authentication"])
 
 
-@router.post("/api/auth/login", summary="Sign in to the owner or barber panel")
-def auth_login(payload: LoginRequest, db: Session = Depends(get_db)):
-    identifier = payload.identifier.strip().casefold()
+def _authenticate(identifier: str, password: str, db: Session) -> dict:
+    normalized = identifier.strip().casefold()
     user = db.query(StaffUser).filter(
-        or_(func.lower(StaffUser.username) == identifier, func.lower(StaffUser.email) == identifier)
+        or_(func.lower(StaffUser.username) == normalized, func.lower(StaffUser.email) == normalized)
     ).first()
-    if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
+    if not user or not user.is_active or not verify_password(password, user.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect username/email or password.")
     return {
         "access_token": create_access_token(user),
@@ -32,6 +32,25 @@ def auth_login(payload: LoginRequest, db: Session = Depends(get_db)):
         "user": actor_view(user),
         "expires_in": TOKEN_TTL_SECONDS,
     }
+
+
+@router.post("/api/auth/login", summary="Sign in using username/email and password")
+def auth_login(payload: LoginRequest, db: Session = Depends(get_db)):
+    """JSON login endpoint retained for the web application and existing clients."""
+    return _authenticate(payload.identifier, payload.password, db)
+
+
+@router.post("/api/auth/token", summary="Swagger username/password authorization")
+def auth_token(
+    form: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
+):
+    """OAuth2 password-flow endpoint used by Swagger UI's Authorize dialog.
+
+    Swagger submits standard form fields (username/password), and receives the
+    same JWT response as the JSON login route. The username field accepts email.
+    """
+    return _authenticate(form.username, form.password, db)
 
 
 @router.get("/api/auth/me", summary="Get the signed-in account")

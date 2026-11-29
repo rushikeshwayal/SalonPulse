@@ -37,3 +37,39 @@
  .profile-dialog-footer{align-items:stretch;flex-direction:column}
  .profile-dialog-footer .profile-signout{width:100%}
 }
+
+
+/* Owner catalog and branch pricing workspace */
+.catalog-branch-picker{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.catalog-branch-picker h2{margin-top:5px;font-size:17px;font-weight:850;letter-spacing:-.35px}
+.catalog-branch-picker p{margin-top:5px;color:var(--muted);font-size:10px}
+.catalog-branch-select{width:min(330px,100%)}
+.catalog-service-list,.catalog-branch-list{display:flex;flex-direction:column;gap:12px}
+.catalog-service-card,.catalog-branch-service{padding:16px;border:1px solid #ecebf3;border-radius:13px;background:#fff}
+.catalog-service-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:13px}
+.catalog-service-title>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.catalog-service-title strong{font-size:11px;font-weight:850}
+.catalog-service-title small{color:var(--muted);font-size:9px;line-height:1.5}
+.catalog-default-price{font-size:15px;font-weight:900;white-space:nowrap}
+.catalog-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.catalog-field{font-size:9px}
+.catalog-field input{font-size:11px}
+.catalog-field-wide{grid-column:1/-1}
+.catalog-card-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px}
+.catalog-card-actions .button-primary,.catalog-card-actions .button-secondary{flex-shrink:0}
+.catalog-inherit-note{color:var(--muted);font-size:9px;line-height:1.6}
+.catalog-status{display:inline-flex;align-items:center;padding:6px 9px;border-radius:999px;font-size:8px;font-weight:850;white-space:nowrap}
+.catalog-status.available{background:#eaf7f1;color:#18734f}
+.catalog-status.unavailable{background:#fff0f2;color:#ad3d52}
+.catalog-availability-toggle{display:inline-flex;align-items:center;gap:8px;color:#53576c;font-size:10px;font-weight:750}
+.catalog-availability-toggle input{width:16px;height:16px;accent-color:var(--purple)}
+.catalog-create-form{display:flex;flex-direction:column;gap:12px}
+.catalog-success{border:1px solid #cce9dc;background:#f0faf5;color:#18734f;padding:10px 12px;border-radius:9px;font-size:10px;line-height:1.6}
+@media(max-width:600px){
+ .catalog-branch-picker{align-items:stretch;flex-direction:column}
+ .catalog-branch-select{width:100%}
+ .catalog-form-grid{grid-template-columns:minmax(0,1fr)}
+ .catalog-field-wide{grid-column:auto}
+ .catalog-card-actions{align-items:stretch;flex-direction:column}
+ .catalog-card-actions .button-primary,.catalog-card-actions .button-secondary{width:100%}
+}
