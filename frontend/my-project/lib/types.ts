@@ -3,12 +3,11 @@ export interface StaffUser { id:number; username:string; email:string; display_n
 export interface AuthResult { access_token:string; token_type:string; expires_in:number; user:StaffUser; }
 export interface Branch { id:number; name:string; location?:string; address?:string; }
 export interface Barber { id:number; name:string; branch_id:number; is_active?:boolean; }
-export interface ServiceCatalogItem {
+export interface ServiceCatalogItem { name:string; default_price:number; }
+export interface ManagedCatalogService extends ServiceCatalogItem {
  id:number;
- name:string;
  description?:string;
  category?:string;
- default_price:number;
  price:number;
  price_override:number|null;
  uses_default_price:boolean;
