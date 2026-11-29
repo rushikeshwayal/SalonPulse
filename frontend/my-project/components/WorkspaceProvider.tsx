@@ -3,7 +3,7 @@ import {createContext,useCallback,useContext,useEffect,useMemo,useState} from "r
 import {useRouter} from "next/navigation";
 import {ApiError,api} from "@/lib/api";
 import type {BootstrapData,StaffUser} from "@/lib/types";
-interface WorkspaceState{user:StaffUser|null;data:BootstrapData|null;loading:boolean;error:string;refresh:()=>Promise<void>;setData:(data:BootstrapData)=>void;}
+interface WorkspaceState{user:StaffUser|null;data:BootstrapData|null;loading:boolean;error:string;refresh:()=>Promise<void>;}
 const WorkspaceContext=createContext<WorkspaceState|null>(null);
 export function WorkspaceProvider({children}:{children:React.ReactNode}){
  const router=useRouter();const [user,setUser]=useState<StaffUser|null>(null);const [data,setData]=useState<BootstrapData|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
@@ -15,7 +15,7 @@ export function WorkspaceProvider({children}:{children:React.ReactNode}){
   }catch(cause){if(!active)return;setError(cause instanceof Error?cause.message:"Unable to load your workspace.");if(cause instanceof ApiError&&cause.status===401){sessionStorage.removeItem("salonpulse_token");router.replace("/login");}}
   finally{if(active)setLoading(false);}
  } initialize();return()=>{active=false;};},[router]);
- const value=useMemo(()=>({user,data,loading,error,refresh,setData}),[user,data,loading,error,refresh]);
+ const value=useMemo(()=>({user,data,loading,error,refresh}),[user,data,loading,error,refresh]);
  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }
 export function useWorkspace(){const value=useContext(WorkspaceContext);if(!value)throw new Error("useWorkspace must be used inside WorkspaceProvider");return value;}
