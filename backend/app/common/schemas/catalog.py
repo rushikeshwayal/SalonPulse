@@ -34,9 +34,11 @@ class ServiceUpdate(BaseModel):
 
 
 class BranchServiceOverride(BaseModel):
+    """Branch overrides; null price/duration means inherit organization defaults."""
+
     price: Optional[float] = Field(default=None, ge=0, le=1000000)
     duration_minutes: Optional[int] = Field(default=None, ge=1, le=1440)
-    is_available: bool = True
+    is_available: Optional[bool] = None
 
 
 class OrganizationCreate(BaseModel):
