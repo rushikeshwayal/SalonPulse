@@ -80,13 +80,13 @@ def install_auth_middleware(app: FastAPI) -> None:
     async def require_login(request: Request, call_next):
         path = request.url.path
         public_paths = {
-            "/", "/api/health", "/api/auth/login", "/docs",
+            "/", "/api/health", "/api/auth/login", "/api/auth/token", "/docs",
             "/docs/oauth2-redirect", "/redoc", "/openapi.json",
         }
         client_ip = request.client.host if request.client else "unknown"
         login_key = f"salonpulse:rl:login:{client_ip}"
 
-        if path == "/api/auth/login":
+        if path in {"/api/auth/login", "/api/auth/token"}:
             if await _is_rate_limited(login_key, _LOGIN_LIMIT, _LOGIN_WINDOW_SECONDS):
                 return JSONResponse(
                     status_code=429,
@@ -107,7 +107,7 @@ def install_auth_middleware(app: FastAPI) -> None:
 
         if path in public_paths or path.startswith("/static/") or request.method == "OPTIONS":
             response = await call_next(request)
-            if path == "/api/auth/login" and response.status_code == 200:
+            if path in {"/api/auth/login", "/api/auth/token"} and response.status_code == 200:
                 await _clear_login_failures(login_key)
             return response
 
