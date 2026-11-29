@@ -75,6 +75,13 @@ These are targeted lifecycle fixes, not a redesign of the authentication model. 
 - Evaluate repeated loading/error effects in management pages.
 - Introduce a small shared hook only if it materially simplifies multiple screens.
 
+### 2.4 Consistent async UI patterns
+
+- Confirmed `hooks/useApiResource.ts` is already shared by FeedbackInbox, AuditLogPage, and NotificationsPage; no second generic resource hook is justified for these identical read-only request lifecycles.
+- CustomerDirectory's review lookup is interaction-driven and keyed to the selected customer, so it remains local rather than being forced into the generic resource hook.
+- VisitEditor customer search now uses the dedicated `useCustomerSearch` hook, since its debounce, query-keyed result, and cancellation behavior are specific to typeahead search.
+- No additional abstraction was introduced in this pass; avoid creating a generic hook that hides feature-specific refresh or mutation semantics.
+
 ### 2.5 Dead-code and dependency review
 - Trace imports, routes, deployment roots, and Vercel configuration before deleting files or packages.
 - Keep legacy frontend assets until their usage is conclusively ruled out.
