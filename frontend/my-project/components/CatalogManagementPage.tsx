@@ -81,14 +81,6 @@ export default function CatalogManagementPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loadBranches = useCallback(async () => {
-    const rows = await api<Branch[]>("/api/owner/catalog/branches");
-    setBranches(rows);
-    setBranchId((current) => current && rows.some((row) => String(row.id) === current)
-      ? current
-      : rows[0] ? String(rows[0].id) : "");
-  }, []);
-
   const loadServices = useCallback(async (selectedBranchId: string) => {
     if (!selectedBranchId) {
       setServices([]);
