@@ -5,13 +5,13 @@ from sqlalchemy.orm import Session
 
 from ...common.projections.catalog import barber_rows, branch_rows
 from ...common.services.catalog import (
-    create_branch, create_service, list_services, set_branch_service_override,
-    update_branch, update_service,
+    create_branch, create_organization, create_service, list_organizations, list_services,
+    set_branch_service_override, update_branch, update_service,
 )
 from ...database import get_db
 from ...dependencies import get_current_user, require_owner
 from .schema import (
-    BranchCreate, BranchUpdate, BranchServiceOverride, ServiceCreate, ServiceUpdate,
+    BranchCreate, BranchUpdate, BranchServiceOverride, OrganizationCreate, ServiceCreate, ServiceUpdate,
 )
 
 router = APIRouter(
@@ -19,6 +19,17 @@ router = APIRouter(
     tags=["Owner / Reference Data"],
     dependencies=[Depends(require_owner)],
 )
+
+
+@router.get("/organizations", summary="List organizations available to the signed-in owner")
+def organizations(db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    return list_organizations(db, user)
+
+
+@router.post("/organizations", status_code=201, summary="Create another salon organization")
+def add_organization(payload: OrganizationCreate, db: Session = Depends(get_db),
+                     user: dict = Depends(get_current_user)):
+    return create_organization(db, user, payload)
 
 
 @router.get("/branches", summary="List branches in the active organization")
