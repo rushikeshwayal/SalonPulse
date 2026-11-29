@@ -49,11 +49,14 @@ def upgrade_local_sqlite_schema(engine: Engine) -> None:
     )
 
     with engine.begin() as connection:
-        connection.execute(text(
-            "INSERT INTO organizations (name) "
-            "SELECT 'SalonPulse Demo Organization' "
-            "WHERE NOT EXISTS (SELECT 1 FROM organizations)"
-        ))
+        connection.execute(text("""
+            INSERT INTO organizations
+                (name, legal_name, phone, email, created_at, updated_at)
+            SELECT
+                'SalonPulse Demo Organization', '', '', '',
+                CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+            WHERE NOT EXISTS (SELECT 1 FROM organizations)
+        """))
         organization_id = connection.execute(
             text("SELECT MIN(id) FROM organizations")
         ).scalar_one()
