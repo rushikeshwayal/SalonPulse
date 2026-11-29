@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, money } from "@/lib/api";
-import type { Branch, ServiceCatalogItem } from "@/lib/types";
+import type { Branch, ManagedCatalogService } from "@/lib/types";
 
 type ServiceDraft = {
   name: string;
@@ -26,7 +26,7 @@ const emptyService: ServiceDraft = {
   default_duration_minutes: "30",
 };
 
-function toBranchDraft(service: ServiceCatalogItem): BranchPricingDraft {
+function toBranchDraft(service: ManagedCatalogService): BranchPricingDraft {
   return {
     price: service.price_override == null ? "" : String(service.price_override),
     duration_minutes: service.duration_override_minutes == null
@@ -71,7 +71,7 @@ function Field({
 export default function CatalogManagementPage() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchId] = useState("");
-  const [services, setServices] = useState<ServiceCatalogItem[]>([]);
+  const [services, setServices] = useState<ManagedCatalogService[]>([]);
   const [drafts, setDrafts] = useState<Record<number, BranchPricingDraft>>({});
   const [serviceDrafts, setServiceDrafts] = useState<Record<number, ServiceDraft>>({});
   const [newService, setNewService] = useState<ServiceDraft>(emptyService);
@@ -88,7 +88,7 @@ export default function CatalogManagementPage() {
       setServiceDrafts({});
       return;
     }
-    const rows = await api<ServiceCatalogItem[]>(
+    const rows = await api<ManagedCatalogService[]>(
       "/api/owner/catalog/services?branch_id=" + encodeURIComponent(selectedBranchId),
     );
     setServices(rows);
@@ -147,7 +147,7 @@ export default function CatalogManagementPage() {
     }));
   }
 
-  async function saveBranchPricing(service: ServiceCatalogItem) {
+  async function saveBranchPricing(service: ManagedCatalogService) {
     const draft = drafts[service.id];
     if (!draft) return;
     const price = draft.price.trim() === "" ? null : Number(draft.price);
@@ -184,7 +184,7 @@ export default function CatalogManagementPage() {
     }
   }
 
-  async function saveOrganizationDefaults(service: ServiceCatalogItem) {
+  async function saveOrganizationDefaults(service: ManagedCatalogService) {
     const draft = serviceDrafts[service.id];
     if (!draft) return;
     const price = Number(draft.default_price);
