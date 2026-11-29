@@ -107,10 +107,14 @@ def custom_openapi():
         tags=OPENAPI_TAGS,
     )
     schema.setdefault("components", {}).setdefault("securitySchemes", {})["BearerAuth"] = {
-        "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "JWT",
-        "description": "Paste the access_token returned by POST /api/auth/login.",
+        "type": "oauth2",
+        "flows": {
+            "password": {
+                "tokenUrl": "/api/auth/token",
+                "scopes": {},
+            }
+        },
+        "description": "Enter your SalonPulse username or email and password. Swagger obtains and attaches the JWT automatically.",
     }
     for path, path_item in schema.get("paths", {}).items():
         if not path.startswith("/api/") or path in {"/api/auth/login", "/api/health"}:
