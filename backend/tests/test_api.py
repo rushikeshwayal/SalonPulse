@@ -419,6 +419,15 @@ def test_organization_catalog_branch_price_override_and_availability():
         assert next(item for item in branch_a if item["id"] == haircut["id"])["price"] == 350
         assert next(item for item in branch_b if item["id"] == haircut["id"])["price"] == 300
 
+        # Staff at each branch see the effective price for their own branch.
+        login_as(client, "aarav")
+        barber_catalog_a = client.get("/api/barber/catalog/services").json()
+        assert next(item for item in barber_catalog_a if item["id"] == haircut["id"])["price"] == 350
+        login_as(client, "kabir")
+        barber_catalog_b = client.get("/api/barber/catalog/services").json()
+        assert next(item for item in barber_catalog_b if item["id"] == haircut["id"])["price"] == 300
+
+        login_as(client, "owner")
         barber = next(
             item for item in client.get("/api/owner/catalog/barbers").json()
             if item["branch_id"] == branches[0]["id"]
