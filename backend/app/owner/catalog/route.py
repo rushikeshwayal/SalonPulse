@@ -67,7 +67,11 @@ def services(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    return list_services(db, user, branch_id)
+    return list_services(
+        db, user, branch_id,
+        include_unavailable=True,
+        include_inactive=True,
+    )
 
 
 @router.post("/services", status_code=201, summary="Create an organization service")
