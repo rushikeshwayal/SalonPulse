@@ -21,6 +21,15 @@
 6. **Legacy frontend coexistence:** older static assets remain outside `frontend/my-project`. The Next.js README identifies the Next.js app as production UI, but deployment configuration and references must be checked before deleting legacy files.
 7. **Tooling:** strict TypeScript is enabled. Available scripts are `dev`, `build`, `start`, and `lint`; no dedicated frontend test script is currently declared.
 
+## Workspace/auth review findings
+
+1. **Transient failures were treated as expired sessions:** the provider previously removed the session token and redirected to login for every `/api/auth/me` or `/api/bootstrap` failure. A network interruption or server error could therefore sign a user out unnecessarily. The provider now clears the token and redirects only for an HTTP 401; other failures retain the token and show a retry action.
+2. **Role redirects could briefly expose the wrong route:** the frame redirected in an effect but could render the route before navigation completed. It now keeps workspace content behind the loading screen while the current path and authenticated role disagree. Backend authorization remains authoritative.
+3. **Notification requests could update stale state:** the barber notification-count request did not ignore late responses after the user/role changed or the frame unmounted. It now guards state updates with an effect cleanup flag.
+4. **Login flow review:** existing login, forced-password-change, and post-login role routing remain in place. The login page's token check clears an invalid token; no endpoint or payload contract was changed in this slice.
+
+These are targeted lifecycle fixes, not a redesign of the authentication model. Manual browser verification of valid login, invalid/expired token, temporary API outage, forced password change, sign-out, and owner/barber route access is still required.
+
 ## Proposed sequence
 
 ### 2.1 Shared API client
