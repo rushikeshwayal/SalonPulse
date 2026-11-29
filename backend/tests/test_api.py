@@ -518,3 +518,73 @@ def test_swagger_oauth2_token_endpoint_accepts_username_and_password_form():
         assert payload["token_type"].lower() == "bearer"
         client.headers.update({"Authorization": "Bearer " + payload["access_token"]})
         assert client.get("/api/auth/me").status_code == 200
+
+
+def test_branch_catalog_pricing_is_independent_and_can_inherit_defaults():
+    with TestClient(app) as client:
+        login_as(client, "owner")
+        client.post("/api/demo/reset")
+        branches = client.get("/api/owner/catalog/branches").json()
+        branch_a, branch_b = branches[:2]
+        catalog_a = client.get(
+            "/api/owner/catalog/services", params={"branch_id": branch_a["id"]}
+        ).json()
+        haircut = next(row for row in catalog_a if row["name"] == "Haircut")
+
+        # A branch can set its own higher price and duration.
+        response = client.put(
+            f"/api/owner/catalog/branches/{branch_a['id']}/services/{haircut['id']}",
+            json={"price": 450, "duration_minutes": 45, "is_available": True},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["price"] == 450
+        assert response.json()["uses_default_price"] is False
+
+        # Another branch keeps its organization default independently.
+        catalog_b = client.get(
+            "/api/owner/catalog/services", params={"branch_id": branch_b["id"]}
+        ).json()
+        haircut_b = next(row for row in catalog_b if row["id"] == haircut["id"])
+        assert haircut_b["price"] == 300
+        assert haircut_b["uses_default_price"] is True
+
+        # An explicit null removes the price override and inherits the new default.
+        response = client.put(
+            f"/api/owner/catalog/branches/{branch_a['id']}/services/{haircut['id']}",
+            json={"price": None, "duration_minutes": None, "is_available": True},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["price"] == 300
+        assert response.json()["uses_default_price"] is True
+        assert response.json()["uses_default_duration"] is True
+
+        # Disabled services remain visible to the manager with their state.
+        response = client.put(
+            f"/api/owner/catalog/branches/{branch_a['id']}/services/{haircut['id']}",
+            json={"is_available": False},
+        )
+        assert response.status_code == 200
+        manager_catalog = client.get(
+            "/api/owner/catalog/services", params={"branch_id": branch_a["id"]}
+        ).json()
+        manager_haircut = next(row for row in manager_catalog if row["id"] == haircut["id"])
+        assert manager_haircut["is_available"] is False
+
+        # A default-price change does not overwrite a different branch override.
+        client.put(
+            f"/api/owner/catalog/branches/{branch_b['id']}/services/{haircut['id']}",
+            json={"price": 250},
+        )
+        changed_default = client.patch(
+            f"/api/owner/catalog/services/{haircut['id']}",
+            json={"default_price": 325},
+        )
+        assert changed_default.status_code == 200, changed_default.text
+        after_a = client.get(
+            "/api/owner/catalog/services", params={"branch_id": branch_a["id"]}
+        ).json()
+        after_b = client.get(
+            "/api/owner/catalog/services", params={"branch_id": branch_b["id"]}
+        ).json()
+        assert next(row for row in after_a if row["id"] == haircut["id"])["price"] == 325
+        assert next(row for row in after_b if row["id"] == haircut["id"])["price"] == 250
