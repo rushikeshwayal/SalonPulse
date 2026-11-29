@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .database import SessionLocal
-from .models import StaffUser
+from .models import Barber, Branch, OrganizationMembership, StaffUser
 from .security import actor_view, verify_access_token
 
 
@@ -76,6 +76,34 @@ def install_auth_middleware(app: FastAPI) -> None:
                         )
                     },
                 )
-            request.state.user = actor_view(user)
+            actor = actor_view(user)
+            if user.role == "owner":
+                memberships = db.query(OrganizationMembership).filter(
+                    OrganizationMembership.staff_user_id == user.id,
+                    OrganizationMembership.is_active.is_(True),
+                ).order_by(OrganizationMembership.organization_id).all()
+                requested_org = request.headers.get("x-organization-id")
+                if requested_org:
+                    try:
+                        requested_org_id = int(requested_org)
+                    except ValueError:
+                        return JSONResponse(status_code=400, content={"detail": "Invalid X-Organization-Id header."})
+                    membership = next((m for m in memberships if m.organization_id == requested_org_id), None)
+                else:
+                    membership = memberships[0] if len(memberships) == 1 else None
+                if not membership:
+                    status = 400 if len(memberships) > 1 else 403
+                    detail = "Select an organization using X-Organization-Id." if memberships else "No active organization membership is assigned to this owner."
+                    return JSONResponse(status_code=status, content={"detail": detail})
+                actor["organization_id"] = membership.organization_id
+                actor["organization_role"] = membership.role
+            elif user.role == "barber" and user.barber_id:
+                barber = db.get(Barber, user.barber_id)
+                branch = db.get(Branch, barber.branch_id) if barber else None
+                if not branch:
+                    return JSONResponse(status_code=403, content={"detail": "This barber is not assigned to an active branch."})
+                actor["organization_id"] = branch.organization_id
+                actor["branch_id"] = branch.id
+            request.state.user = actor
 
         return await call_next(request)
