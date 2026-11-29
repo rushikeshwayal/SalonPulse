@@ -461,7 +461,7 @@ def test_openapi_declares_bearer_auth_for_all_protected_api_operations():
     assert scheme["flows"]["password"]["tokenUrl"] == "/api/auth/token"
 
     for path, path_item in schema["paths"].items():
-        if not path.startswith("/api/") or path in {"/api/auth/login", "/api/health"}:
+        if not path.startswith("/api/") or path in {"/api/auth/login", "/api/auth/token", "/api/health"}:
             continue
         for operation in path_item.values():
             if isinstance(operation, dict) and "responses" in operation:
