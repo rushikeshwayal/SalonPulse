@@ -34,10 +34,12 @@ async def _is_rate_limited(key: str, limit: int, window: int) -> bool:
             if _redis is None:
                 from redis.asyncio import Redis
                 _redis = Redis.from_url(RATE_LIMIT_REDIS_URL, decode_responses=True)
-            async with _redis.pipeline(transaction=True) as pipe:
-                pipe.incr(key)
-                pipe.expire(key, window)
-                count, _ = await pipe.execute()
+            count = await _redis.eval(
+                "local n = redis.call('INCR', KEYS[1]); "
+                "if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; "
+                "return n",
+                1, key, window,
+            )
             return count > limit
         except Exception:
             # Fail closed: a production request must not bypass throttling if
