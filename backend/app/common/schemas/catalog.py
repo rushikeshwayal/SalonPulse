@@ -37,3 +37,10 @@ class BranchServiceOverride(BaseModel):
     price: Optional[float] = Field(default=None, ge=0, le=1000000)
     duration_minutes: Optional[int] = Field(default=None, ge=1, le=1440)
     is_available: bool = True
+
+
+class OrganizationCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+    legal_name: str = Field(default="", max_length=200)
+    phone: str = Field(default="", max_length=40)
+    email: str = Field(default="", max_length=255)
