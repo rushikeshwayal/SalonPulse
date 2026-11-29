@@ -12,6 +12,7 @@ import {
 } from "@/components/icons";
 import { money } from "@/lib/api";
 import { useWorkspace } from "@/components/WorkspaceProvider";
+import type { BarberInsight, BranchInsight } from "@/lib/types";
 
 type DashboardRole = "owner" | "barber";
 
@@ -153,8 +154,8 @@ export default function DashboardPage({ role }: DashboardPageProps) {
 }
 
 interface OwnerPerformanceProps {
-  branches: typeof import("@/lib/types").BootstrapData.prototype.insights.branches;
-  barbers: typeof import("@/lib/types").BootstrapData.prototype.insights.barbers;
+  branches: BranchInsight[];
+  barbers: BarberInsight[];
   maxBranchRevenue: number;
   maxBarberRevenue: number;
 }
