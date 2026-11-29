@@ -36,9 +36,10 @@ export function useCustomerSearch(enabled: boolean, query: string) {
             setResult({
               query: normalizedQuery,
               customers: [],
-              error: cause instanceof Error
-                ? cause.message
-                : "Customer search failed.",
+              error:
+                cause instanceof Error
+                  ? cause.message
+                  : "Customer search failed.",
             });
           }
         });
@@ -53,8 +54,8 @@ export function useCustomerSearch(enabled: boolean, query: string) {
   const currentResult = result?.query === normalizedQuery ? result : null;
 
   return {
-    customers: enabled ? currentResult?.customers ?? [] : [],
+    customers: enabled ? (currentResult?.customers ?? []) : [],
     loading: enabled && !currentResult,
-    error: enabled ? currentResult?.error ?? "" : "",
+    error: enabled ? (currentResult?.error ?? "") : "",
   };
 }

@@ -2,18 +2,9 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, Trash2, X } from "@/components/icons";
-import {
-  api,
-  fromLocalDateTimeInput,
-  toLocalDateTimeInput,
-} from "@/lib/api";
+import { api, fromLocalDateTimeInput, toLocalDateTimeInput } from "@/lib/api";
 import { useCustomerSearch } from "@/hooks/useCustomerSearch";
-import type {
-  Barber,
-  Branch,
-  ServiceCatalogItem,
-  Visit,
-} from "@/lib/types";
+import type { Barber, Branch, ServiceCatalogItem, Visit } from "@/lib/types";
 
 interface Line {
   service_name: string;
@@ -56,19 +47,14 @@ export default function VisitEditor({
   const [barberId, setBarberId] = useState(
     visit?.barber_id || userBarberId || barbers[0]?.id || 0,
   );
-  const [when, setWhen] = useState(
-    toLocalDateTimeInput(visit?.completed_at),
-  );
-  const [consent, setConsent] = useState(
-    Boolean(visit?.feedback_requested),
-  );
+  const [when, setWhen] = useState(toLocalDateTimeInput(visit?.completed_at));
+  const [consent, setConsent] = useState(Boolean(visit?.feedback_requested));
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const [branchCatalog, setBranchCatalog] = useState<
-    Array<ServiceCatalogItem & { price?: number }>
-  >(catalog);
+  const [branchCatalog, setBranchCatalog] =
+    useState<Array<ServiceCatalogItem & { price?: number }>>(catalog);
 
   const [lines, setLines] = useState<Line[]>(
     visit?.service_items?.length
@@ -81,8 +67,7 @@ export default function VisitEditor({
           {
             service_name: visit?.service_name || catalog[0]?.name || "Haircut",
             quantity: 1,
-            unit_price:
-              visit?.amount ?? catalog[0]?.default_price ?? 300,
+            unit_price: visit?.amount ?? catalog[0]?.default_price ?? 300,
           },
         ],
   );
@@ -105,7 +90,7 @@ export default function VisitEditor({
     userBarberId ??
     (availableBarbers.some((barber) => barber.id === barberId)
       ? barberId
-      : availableBarbers[0]?.id ?? barberId);
+      : (availableBarbers[0]?.id ?? barberId));
 
   useEffect(() => {
     let active = true;
@@ -181,8 +166,7 @@ export default function VisitEditor({
 
     updateLine(index, {
       service_name: value,
-      unit_price:
-        item?.price ?? item?.default_price ?? lines[index].unit_price,
+      unit_price: item?.price ?? item?.default_price ?? lines[index].unit_price,
     });
   }
 
@@ -323,9 +307,7 @@ export default function VisitEditor({
               <div className="section-heading-row">
                 <div>
                   <h3>Customer</h3>
-                  <p>
-                    Register a customer or choose one you have served.
-                  </p>
+                  <p>Register a customer or choose one you have served.</p>
                 </div>
               </div>
 
@@ -444,9 +426,7 @@ export default function VisitEditor({
                   )}
 
                   {customerId ? (
-                    <p className="selected-inline">
-                      Selected customer: {name}
-                    </p>
+                    <p className="selected-inline">Selected customer: {name}</p>
                   ) : null}
                 </div>
               )}
@@ -535,8 +515,8 @@ export default function VisitEditor({
               <div>
                 <h3>Services</h3>
                 <p>
-                  Prices shown for the selected branch. The server confirms
-                  the final catalog price when saving.
+                  Prices shown for the selected branch. The server confirms the
+                  final catalog price when saving.
                 </p>
               </div>
 
@@ -559,9 +539,9 @@ export default function VisitEditor({
                       {branchCatalog.map((service) => (
                         <option key={service.name} value={service.name}>
                           {service.name} · ₹
-                          {(service.price ?? service.default_price).toLocaleString(
-                            "en-IN",
-                          )}
+                          {(
+                            service.price ?? service.default_price
+                          ).toLocaleString("en-IN")}
                         </option>
                       ))}
                     </select>
@@ -675,16 +655,8 @@ export default function VisitEditor({
               Cancel
             </button>
 
-            <button
-              type="submit"
-              className="button-primary"
-              disabled={busy}
-            >
-              {busy
-                ? "Saving…"
-                : visit
-                  ? "Save changes"
-                  : "Complete check-in"}
+            <button type="submit" className="button-primary" disabled={busy}>
+              {busy ? "Saving…" : visit ? "Save changes" : "Complete check-in"}
             </button>
           </div>
         </form>

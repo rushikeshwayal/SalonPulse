@@ -95,9 +95,7 @@ export default function LoginPage() {
         enter(result.user);
       }
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to sign in.",
-      );
+      setError(cause instanceof Error ? cause.message : "Unable to sign in.");
     } finally {
       setBusy(false);
     }

@@ -79,7 +79,8 @@ export default function NotificationsPage() {
                 )}
 
                 <span className="notification-meta">
-                  Visit {notification.visit_number} · {notification.service_name}
+                  Visit {notification.visit_number} ·{" "}
+                  {notification.service_name}
                   {" · "}
                   {money(notification.amount)} · Tap to open visit
                 </span>

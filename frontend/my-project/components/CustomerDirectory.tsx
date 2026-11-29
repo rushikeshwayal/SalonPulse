@@ -144,9 +144,7 @@ export default function CustomerDirectory() {
               </div>
             </div>
 
-            {error ? (
-              <p className="alert-error">{error}</p>
-            ) : null}
+            {error ? <p className="alert-error">{error}</p> : null}
 
             {busy ? (
               <div className="loading-inline">Loading feedback…</div>

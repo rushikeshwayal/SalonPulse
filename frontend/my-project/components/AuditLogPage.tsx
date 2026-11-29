@@ -53,7 +53,9 @@ export function AuditLogPage() {
                     {entry.entity_type} #{entry.entity_id}
                   </p>
 
-                  {entry.change_note ? <small>{entry.change_note}</small> : null}
+                  {entry.change_note ? (
+                    <small>{entry.change_note}</small>
+                  ) : null}
 
                   <details>
                     <summary>Snapshot details</summary>

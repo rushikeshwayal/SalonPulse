@@ -8,10 +8,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
 
   if (init.body && !headers.has("Content-Type")) {
@@ -102,9 +99,7 @@ export function shortDate(value?: string | null): string {
 export function toLocalDateTimeInput(value?: string | null): string {
   const date = value ? new Date(value) : new Date();
 
-  return new Date(
-    date.getTime() - date.getTimezoneOffset() * 60000,
-  )
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 16);
 }

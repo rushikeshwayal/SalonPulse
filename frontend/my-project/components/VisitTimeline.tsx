@@ -67,7 +67,9 @@ function HistoryTimeline({ visitId }: HistoryTimelineProps) {
           <div className="version-card-top">
             <strong>
               Version {entries.length - index} ·{" "}
-              {entry.action === "visit.create" ? "Visit created" : "Visit updated"}
+              {entry.action === "visit.create"
+                ? "Visit created"
+                : "Visit updated"}
             </strong>
             <time>{dateTime(entry.created_at)}</time>
           </div>
@@ -129,9 +131,7 @@ function VisitCard({ visit, onEdit }: VisitCardProps) {
       onToggle={(event) => setExpanded(event.currentTarget.open)}
     >
       <summary className="visit-summary">
-        <span className="visit-number">
-          Visit {visit.visit_number || "—"}
-        </span>
+        <span className="visit-number">Visit {visit.visit_number || "—"}</span>
 
         <span className="visit-summary-main">
           <strong>{dateTime(visit.completed_at)}</strong>
@@ -203,9 +203,7 @@ function VisitCard({ visit, onEdit }: VisitCardProps) {
           <section className="detail-card detail-services">
             <div className="section-heading-row">
               <span className="field-kicker">SERVICES PROVIDED</span>
-              <span className="step-pill">
-                {serviceLines.length} lines
-              </span>
+              <span className="step-pill">{serviceLines.length} lines</span>
             </div>
 
             {serviceLines.map((line, index) => (
@@ -232,9 +230,7 @@ function VisitCard({ visit, onEdit }: VisitCardProps) {
             <section className="detail-card visit-feedback">
               <span className="field-kicker">CUSTOMER FEEDBACK</span>
               <strong>{visit.rating || "—"} / 5</strong>
-              {visit.feedback_comment ? (
-                <p>{visit.feedback_comment}</p>
-              ) : null}
+              {visit.feedback_comment ? <p>{visit.feedback_comment}</p> : null}
             </section>
           ) : null}
 
@@ -395,11 +391,7 @@ export default function VisitTimeline({
   }, [visits]);
 
   const filteredGroups = groups.filter((group) =>
-    (
-      group.customer.customer_name +
-      " " +
-      (group.customer.customer_phone || "")
-    )
+    (group.customer.customer_name + " " + (group.customer.customer_phone || ""))
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -499,10 +491,7 @@ export default function VisitTimeline({
                         : `${group.visits.length} visible`}
                     </span>
 
-                    <ChevronDown
-                      size={17}
-                      className="customer-group-chevron"
-                    />
+                    <ChevronDown size={17} className="customer-group-chevron" />
                   </summary>
 
                   <div className="customer-group-body">
@@ -512,8 +501,7 @@ export default function VisitTimeline({
                         visit={{
                           ...visit,
                           visit_number:
-                            visit.visit_number ||
-                            group.visits.length - index,
+                            visit.visit_number || group.visits.length - index,
                         }}
                         onEdit={openVisitForEditing}
                       />

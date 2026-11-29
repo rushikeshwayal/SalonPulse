@@ -40,7 +40,10 @@ export function FeedbackInbox() {
                 <div className="management-row-main">
                   <strong>
                     {feedback.customer_name} ·{" "}
-                    {feedback.branch_name.replace("The Gentlemen's Club — ", "")}
+                    {feedback.branch_name.replace(
+                      "The Gentlemen's Club — ",
+                      "",
+                    )}
                   </strong>
 
                   <p>{feedback.comment || "No written comment."}</p>
