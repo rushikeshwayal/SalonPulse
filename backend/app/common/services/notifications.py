@@ -12,11 +12,13 @@ def list_notifications(db: Session, user: dict, limit: int = 50) -> dict:
         Visit, Visit.id == Feedback.visit_id
     ).join(Customer, Customer.id == Visit.customer_id).join(
         Branch, Branch.id == Visit.branch_id
-    ).join(Barber, Barber.id == Visit.barber_id)
+    ).join(Barber, Barber.id == Visit.barber_id).filter(
+        Visit.organization_id == user["organization_id"]
+    )
     if user["role"] == "barber":
         query = query.filter(Visit.barber_id == user["barber_id"])
     rows = query.order_by(Feedback.created_at.desc(), Feedback.id.desc()).limit(limit).all()
-    visit_sequences = visit_sequence_by_id(db)
+    visit_sequences = visit_sequence_by_id(db, user["organization_id"])
 
     notifications = []
     for feedback, visit, customer, branch, barber in rows:
