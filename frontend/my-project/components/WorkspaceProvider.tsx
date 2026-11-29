@@ -1,7 +1,7 @@
 "use client";
 import {createContext,useCallback,useContext,useEffect,useMemo,useState} from "react";
 import {useRouter} from "next/navigation";
-import {api} from "@/lib/api";
+import {ApiError,api} from "@/lib/api";
 import type {BootstrapData,StaffUser} from "@/lib/types";
 interface WorkspaceState{user:StaffUser|null;data:BootstrapData|null;loading:boolean;error:string;refresh:()=>Promise<void>;setData:(data:BootstrapData)=>void;}
 const WorkspaceContext=createContext<WorkspaceState|null>(null);
@@ -12,7 +12,7 @@ export function WorkspaceProvider({children}:{children:React.ReactNode}){
   if(!sessionStorage.getItem("salonpulse_token")){router.replace("/login");return;}
   try{const signedIn=await api<StaffUser>("/api/auth/me");if(signedIn.must_change_password){router.replace("/login");return;}
    const payload=await api<BootstrapData>("/api/bootstrap");if(!active)return;setUser(signedIn);setData(payload);
-  }catch(cause){if(!active)return;sessionStorage.removeItem("salonpulse_token");setError(cause instanceof Error?cause.message:"Unable to load your workspace.");router.replace("/login");}
+  }catch(cause){if(!active)return;setError(cause instanceof Error?cause.message:"Unable to load your workspace.");if(cause instanceof ApiError&&cause.status===401){sessionStorage.removeItem("salonpulse_token");router.replace("/login");}}
   finally{if(active)setLoading(false);}
  } initialize();return()=>{active=false;};},[router]);
  const value=useMemo(()=>({user,data,loading,error,refresh,setData}),[user,data,loading,error,refresh]);
