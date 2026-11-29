@@ -8,9 +8,10 @@ import {useWorkspace} from "@/components/WorkspaceProvider";
 type NavItem={href:string;label:string;icon:typeof LayoutDashboard};
 export function WorkspaceFrame({children}:{children:React.ReactNode}){
  const {user,data,loading,error}=useWorkspace();const router=useRouter();const pathname=usePathname();const [profileOpen,setProfileOpen]=useState(false);const [notificationCount,setNotificationCount]=useState(0);
- useEffect(()=>{if(user?.role==="barber")api<{count:number}>("/api/notifications?limit=100").then((r)=>setNotificationCount(r.count||0)).catch(()=>setNotificationCount(0));},[user]);
+ useEffect(()=>{if(user?.role!=="barber")return;let active=true;api<{count:number}>("/api/notifications?limit=100").then((r)=>{if(active)setNotificationCount(r.count||0);}).catch(()=>{if(active)setNotificationCount(0);});return()=>{active=false;};},[user]);
  useEffect(()=>{if(!user)return;if(pathname.startsWith("/owner")&&user.role!=="owner")router.replace("/barber");if(pathname.startsWith("/barber")&&user.role!=="barber")router.replace("/owner");},[pathname,router,user]);
  useEffect(()=>{if(!profileOpen)return;const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setProfileOpen(false);};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[profileOpen]);
+ const roleMismatch=!!user&&((pathname.startsWith("/owner")&&user.role!=="owner")||(pathname.startsWith("/barber")&&user.role!=="barber"));
  const owner=user?.role==="owner";
  const ownerNav:NavItem[]=[
  {href:"/owner",label:"Overview",icon:LayoutDashboard},{href:"/owner/visits",label:"Customer visits",icon:ClipboardList},{href:"/owner/customers",label:"Customers",icon:UsersRound},{href:"/owner/feedback",label:"Feedback",icon:MessageSquareText},{href:"/owner/finance",label:"Finance",icon:Wallet},{href:"/owner/catalog",label:"Catalog & pricing",icon:Scissors},{href:"/owner/audit",label:"Audit log",icon:Clock3}];
@@ -20,7 +21,7 @@ export function WorkspaceFrame({children}:{children:React.ReactNode}){
  function signOut(){sessionStorage.removeItem("salonpulse_token");setProfileOpen(false);router.replace("/login");}
  const displayName=user?.display_name||user?.username||"User";
  const initials=displayName.split(/\s+/).filter(Boolean).slice(0,2).map((part)=>part.charAt(0)).join("").toUpperCase();
- if(loading||!user||!data)return <main className="loading-screen"><span className="loading-mark"><Scissors size={21}/></span><p>Preparing your workspace…</p>{error?<><p className="alert-error">{error}</p><button className="button-secondary" type="button" onClick={()=>window.location.reload()}>Retry</button></>:null}</main>;
+ if(loading||!user||!data||roleMismatch)return <main className="loading-screen"><span className="loading-mark"><Scissors size={21}/></span><p>Preparing your workspace…</p>{error?<><p className="alert-error">{error}</p><button className="button-secondary" type="button" onClick={()=>window.location.reload()}>Retry</button></>:null}</main>;
  return <div className="app-shell">
   <header className="app-header">
    <Link href={owner?"/owner":"/barber"} className="brand-lockup"><span className="brand-mark"><Scissors size={20}/></span><span><strong>SalonPulse</strong><small>Customer experience workspace</small></span></Link>
