@@ -7,6 +7,7 @@ compatibility period.
 """
 
 from fastapi import FastAPI
+from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 
 from . import models as _models  # noqa: F401
@@ -93,6 +94,36 @@ for panel_router in (
     barber_visits_router, barber_notifications_router, barber_ratings_router,
 ):
     app.include_router(panel_router)
+
+def custom_openapi():
+    """Expose the middleware-enforced bearer requirement in Swagger/OpenAPI."""
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        routes=app.routes,
+        tags=OPENAPI_TAGS,
+    )
+    schema.setdefault("components", {}).setdefault("securitySchemes", {})["BearerAuth"] = {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Paste the access_token returned by POST /api/auth/login.",
+    }
+    for path, path_item in schema.get("paths", {}).items():
+        if not path.startswith("/api/") or path in {"/api/auth/login", "/api/health"}:
+            continue
+        for operation in path_item.values():
+            if isinstance(operation, dict) and "responses" in operation:
+                operation["security"] = [{"BearerAuth": []}]
+    app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = custom_openapi
+
 
 # Compatibility routes preserve the former /api/* contract for scripts/integrations.
 # The browser app now uses /api/owner/* and /api/barber/* paths; legacy entries are
