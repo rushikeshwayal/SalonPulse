@@ -63,6 +63,18 @@ async def _is_rate_limited(key: str, limit: int, window: int) -> bool:
     return False
 
 
+async def _clear_login_failures(key: str) -> None:
+    if RATE_LIMIT_REDIS_URL:
+        try:
+            if _redis is not None:
+                await _redis.delete(key)
+        except Exception:
+            # A failed cleanup must not weaken the existing throttle.
+            pass
+    else:
+        _local_hits.pop(key, None)
+
+
 def install_auth_middleware(app: FastAPI) -> None:
     @app.middleware("http")
     async def require_login(request: Request, call_next):
@@ -71,19 +83,17 @@ def install_auth_middleware(app: FastAPI) -> None:
             "/", "/api/health", "/api/auth/login", "/docs",
             "/docs/oauth2-redirect", "/redoc", "/openapi.json",
         }
-        if path in public_paths or path.startswith("/static/") or request.method == "OPTIONS":
-            return await call_next(request)
 
-        if path.startswith("/api/"):
-            client_ip = request.client.host if request.client else "unknown"
-            if path == "/api/auth/login":
-                key = f"salonpulse:rl:login:{client_ip}"
-                if await _is_rate_limited(key, _LOGIN_LIMIT, _LOGIN_WINDOW_SECONDS):
-                    return JSONResponse(
-                        status_code=429,
-                        content={"detail": "Too many sign-in attempts. Try again in 15 minutes."},
-                        headers={"Retry-After": str(_LOGIN_WINDOW_SECONDS)},
-                    )
+        client_ip = request.client.host if request.client else "unknown"
+        login_key = f"salonpulse:rl:login:{client_ip}"
+        if path == "/api/auth/login":
+            if await _is_rate_limited(login_key, _LOGIN_LIMIT, _LOGIN_WINDOW_SECONDS):
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Too many sign-in attempts. Try again in 15 minutes."},
+                    headers={"Retry-After": str(_LOGIN_WINDOW_SECONDS)},
+                )
+        elif path.startswith("/api/") and path != "/api/health":
             else:
                 authorization = request.headers.get("authorization", "")
                 token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
@@ -97,7 +107,10 @@ def install_auth_middleware(app: FastAPI) -> None:
                     )
 
         if path in public_paths or path.startswith("/static/") or request.method == "OPTIONS":
-            return await call_next(request)
+            response = await call_next(request)
+            if path == "/api/auth/login" and response.status_code == 200:
+                await _clear_login_failures(login_key)
+            return response
 
         if not path.startswith("/api/"):
             return await call_next(request)
