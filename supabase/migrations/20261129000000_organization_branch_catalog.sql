@@ -161,3 +161,30 @@ create trigger trg_visit_branch_organization
 before insert or update of branch_id, organization_id
 on public.visits
 for each row execute function public.enforce_visit_branch_organization();
+
+-- Audit history is also tenant-owned. Existing rows belong to the migrated workspace.
+alter table public.audit_logs
+  add column if not exists organization_id integer references public.organizations(id) on delete restrict;
+update public.audit_logs
+set organization_id = (select min(id) from public.organizations)
+where organization_id is null;
+alter table public.audit_logs alter column organization_id set not null;
+create index if not exists idx_audit_logs_organization_created
+  on public.audit_logs(organization_id, created_at desc);
+
+-- Preserve the original starter catalog as organization-owned data.
+insert into public.services
+  (organization_id, name, default_price, default_duration_minutes, sort_order)
+select org.id, seed.name, seed.price, seed.duration, seed.position
+from (select min(id) as id from public.organizations) org
+cross join (values
+  ('Haircut', 300.00::numeric, 30, 1),
+  ('Beard Trim', 150.00::numeric, 20, 2),
+  ('Haircut + Beard', 450.00::numeric, 45, 3),
+  ('Hair Wash', 100.00::numeric, 15, 4),
+  ('Hair Color', 700.00::numeric, 60, 5)
+) as seed(name, price, duration, position)
+where not exists (
+  select 1 from public.services s
+  where s.organization_id = org.id and lower(s.name) = lower(seed.name)
+);
