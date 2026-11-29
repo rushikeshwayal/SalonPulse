@@ -30,6 +30,23 @@
 
 These are targeted lifecycle fixes, not a redesign of the authentication model. Manual browser verification of valid login, invalid/expired token, temporary API outage, forced password change, sign-out, and owner/barber route access is still required.
 
+## Phase 2 implementation notes
+
+### 2.2 Workspace/auth state
+- The provider now clears the stored token and redirects only when the auth/bootstrap request returns HTTP 401. Other failures retain the session and are surfaced with a retry action.
+- The workspace frame prevents content for a mismatched owner/barber route from rendering while the role redirect is pending.
+- Barber notification-count requests ignore late responses after effect cleanup.
+- Existing login, forced-password-change, and sign-out request contracts remain unchanged.
+
+### 2.3 Feature component boundaries
+- Split the combined `ManagementPages.tsx` module into `FeedbackInbox.tsx`, `AuditLogPage.tsx`, and `FinancePage.tsx`. The old module remains as a compatibility barrel so route imports do not need to change in the same commit.
+- Kept `VisitEditor` cohesive for now: customer selection, branch/barber selection, catalog resolution, and visit correction payloads are coupled by the workflow. A mechanical split would add prop plumbing without a clear ownership improvement.
+- `CatalogManagementPage` already has a distinct local `Field` control and separate organization/branch draft types; no additional extraction is justified yet.
+
+### 2.4 Consistent async UI patterns
+- Added `hooks/useApiResource.ts` for the repeated read-only request lifecycle (data, loading, error, and stale-response cleanup).
+- Adopted it in feedback inbox, audit log, and barber notifications. Mutation-heavy catalog and visit flows remain local because their saving state and post-save refresh behavior are feature-specific.
+
 ## Proposed sequence
 
 ### 2.1 Shared API client
