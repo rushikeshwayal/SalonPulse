@@ -38,6 +38,15 @@ These are targeted lifecycle fixes, not a redesign of the authentication model. 
 - Barber notification-count requests ignore late responses after effect cleanup.
 - Existing login, forced-password-change, and sign-out request contracts remain unchanged.
 
+### 2.2 Workspace and authentication state review
+
+- `WorkspaceProvider` is the owner of the authenticated user, bootstrap payload, initial loading state, and workspace bootstrap error. `WorkspaceFrame` owns presentation-only profile modal state and the notification badge count; this separation is reasonable.
+- The workspace bootstrap deliberately checks `/api/auth/me` first so a temporary-password account is redirected to the password-change flow before loading role-specific workspace data. It then requests `/api/bootstrap`; the backend compatibility endpoint applies role-aware projections using the authenticated actor. Keep this sequence until the backend exposes an equivalent single request contract that preserves the forced-password-change gate.
+- `WorkspaceFrame` blocks workspace children while the user role does not match the URL, then redirects to the correct panel. This avoids briefly rendering owner pages to barber accounts (and vice versa); retain this guard.
+- Found inconsistent session handling in the login page: every `/api/auth/me` failure previously deleted the token, including transient network failures. Updated it so only HTTP 401 clears the token; temporary failures retain the session and display a recoverable error. Added an effect cleanup guard to prevent updates after unmount.
+- `refresh` and `setData` are exposed by the provider but no verified consumers were found in the reviewed feature components. Do not remove them until repository-wide usage is confirmed; the next cleanup can narrow this context API safely.
+- No change was made to API authorization, password-change behavior, role routing, or bootstrap response shape.
+
 ### 2.3 Feature component boundaries
 - Split the combined `ManagementPages.tsx` module into `FeedbackInbox.tsx`, `AuditLogPage.tsx`, and `FinancePage.tsx`. The old module remains as a compatibility barrel so route imports do not need to change in the same commit.
 - Kept `VisitEditor` cohesive for now: customer selection, branch/barber selection, catalog resolution, and visit correction payloads are coupled by the workflow. A mechanical split would add prop plumbing without a clear ownership improvement.
