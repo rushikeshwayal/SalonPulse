@@ -129,3 +129,35 @@ revoke all on table public.organizations from anon, authenticated;
 revoke all on table public.organization_memberships from anon, authenticated;
 revoke all on table public.services from anon, authenticated;
 revoke all on table public.branch_service_pricing from anon, authenticated;
+
+-- Visits carry the tenant key as a constrained denormalization for safe query scoping.
+alter table public.visits
+  add column if not exists organization_id integer references public.organizations(id) on delete restrict;
+update public.visits v
+set organization_id = b.organization_id
+from public.branches b
+where b.id = v.branch_id and v.organization_id is null;
+alter table public.visits alter column organization_id set not null;
+create index if not exists idx_visits_organization_completed
+  on public.visits(organization_id, completed_at desc);
+
+create or replace function public.enforce_visit_branch_organization()
+returns trigger
+language plpgsql
+as $$
+begin
+  if not exists (
+    select 1 from public.branches b
+    where b.id = new.branch_id and b.organization_id = new.organization_id
+  ) then
+    raise exception 'Visit organization must match its branch organization';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_visit_branch_organization on public.visits;
+create trigger trg_visit_branch_organization
+before insert or update of branch_id, organization_id
+on public.visits
+for each row execute function public.enforce_visit_branch_organization();
