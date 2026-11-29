@@ -13,7 +13,7 @@ export function WorkspaceFrame({children}:{children:React.ReactNode}){
  useEffect(()=>{if(!profileOpen)return;const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setProfileOpen(false);};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[profileOpen]);
  const owner=user?.role==="owner";
  const ownerNav:NavItem[]=[
- {href:"/owner",label:"Overview",icon:LayoutDashboard},{href:"/owner/visits",label:"Customer visits",icon:ClipboardList},{href:"/owner/customers",label:"Customers",icon:UsersRound},{href:"/owner/feedback",label:"Feedback",icon:MessageSquareText},{href:"/owner/finance",label:"Finance",icon:Wallet},{href:"/owner/audit",label:"Audit log",icon:Clock3}];
+ {href:"/owner",label:"Overview",icon:LayoutDashboard},{href:"/owner/visits",label:"Customer visits",icon:ClipboardList},{href:"/owner/customers",label:"Customers",icon:UsersRound},{href:"/owner/feedback",label:"Feedback",icon:MessageSquareText},{href:"/owner/finance",label:"Finance",icon:Wallet},{href:"/owner/catalog",label:"Catalog & pricing",icon:Scissors},{href:"/owner/audit",label:"Audit log",icon:Clock3}];
  const barberNav:NavItem[]=[
  {href:"/barber",label:"Overview",icon:LayoutDashboard},{href:"/barber/visits",label:"Customer visits",icon:ClipboardList},{href:"/barber/customers",label:"Customers",icon:UsersRound},{href:"/barber/notifications",label:"Notifications",icon:Bell}];
  const nav=owner?ownerNav:barberNav;
