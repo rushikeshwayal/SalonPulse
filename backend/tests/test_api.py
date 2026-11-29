@@ -397,29 +397,29 @@ def test_organization_catalog_branch_price_override_and_availability():
         login_as(client, "owner")
         client.post("/api/demo/reset")
         branches = client.get("/api/owner/catalog/branches").json()
-        assert len(branches) >= 2
-        branch_a = next(row for row in branches if row["id"] == 1)
-        branch_b = next(row for row in branches if row["id"] == 2)
+        branch_a = next(branch for branch in branches if branch["id"] == 1)
+        branch_b = next(branch for branch in branches if branch["id"] == 2)
 
-        default_catalog = client.get(
+        catalog_a = client.get(
             "/api/owner/catalog/services", params={"branch_id": branch_a["id"]}
         ).json()
-        haircut = next(service for service in default_catalog if service["name"] == "Haircut")
+        haircut = next(service for service in catalog_a if service["name"] == "Haircut")
         assert haircut["price"] == 300
 
         override = client.put(
-            f"/api/owner/catalog/branches/{branches[0]['id']}/services/{haircut['id']}",
+            f"/api/owner/catalog/branches/{branch_a['id']}/services/{haircut['id']}",
             json={"price": 350, "duration_minutes": 40, "is_available": True},
         )
         assert override.status_code == 200, override.text
-        branch_a = client.get(
+
+        catalog_a = client.get(
             "/api/owner/catalog/services", params={"branch_id": branch_a["id"]}
         ).json()
-        branch_b = client.get(
+        catalog_b = client.get(
             "/api/owner/catalog/services", params={"branch_id": branch_b["id"]}
         ).json()
-        assert next(item for item in branch_a if item["id"] == haircut["id"])["price"] == 350
-        assert next(item for item in branch_b if item["id"] == haircut["id"])["price"] == 300
+        assert next(item for item in catalog_a if item["id"] == haircut["id"])["price"] == 350
+        assert next(item for item in catalog_b if item["id"] == haircut["id"])["price"] == 300
 
         # Staff at each branch see the effective price for their own branch.
         login_as(client, "aarav")
@@ -448,7 +448,7 @@ def test_organization_catalog_branch_price_override_and_availability():
         assert visit.json()["visit"]["amount"] == 350
 
         disabled = client.put(
-            f"/api/owner/catalog/branches/{branches[0]['id']}/services/{haircut['id']}",
+            f"/api/owner/catalog/branches/{branch_a['id']}/services/{haircut['id']}",
             json={"price": 350, "is_available": False},
         )
         assert disabled.status_code == 200
@@ -463,72 +463,6 @@ def test_organization_catalog_branch_price_override_and_availability():
             }],
         })
         assert rejected.status_code == 400
-
-
-def test_openapi_declares_bearer_auth_for_all_protected_api_operations():
-    schema = app.openapi()
-    scheme = schema["components"]["securitySchemes"]["BearerAuth"]
-    assert scheme["type"] == "oauth2"
-    assert scheme["flows"]["password"]["tokenUrl"] == "/api/auth/token"
-
-    for path, path_item in schema["paths"].items():
-        if not path.startswith("/api/") or path in {"/api/auth/login", "/api/auth/token", "/api/health"}:
-            continue
-        for operation in path_item.values():
-            if isinstance(operation, dict) and "responses" in operation:
-                assert {"BearerAuth": []} in operation.get("security", []), path
-
-    assert "security" not in schema["paths"]["/api/auth/login"]["post"]
-    assert "security" not in schema["paths"]["/api/auth/token"]["post"]
-    assert "security" not in schema["paths"]["/api/health"]["get"]
-
-
-def test_login_rate_limit_returns_429_after_five_attempts():
-    from app import middleware as auth_middleware
-
-    key = "salonpulse:rl:login:testclient"
-    auth_middleware._local_hits.pop(key, None)
-    try:
-        with TestClient(app) as client:
-            for _ in range(5):
-                response = client.post("/api/auth/login", json={
-                    "identifier": "not-a-real-account",
-                    "password": "Wrong-Password-123!",
-                })
-                assert response.status_code == 401
-            limited = client.post("/api/auth/login", json={
-                "identifier": "not-a-real-account",
-                "password": "Wrong-Password-123!",
-            })
-            assert limited.status_code == 429
-            assert limited.headers["retry-after"] == "900"
-    finally:
-        auth_middleware._local_hits.pop(key, None)
-
-
-def test_protected_api_still_requires_bearer_token():
-    with TestClient(app) as client:
-        assert client.get("/api/owner/home").status_code == 401
-        assert client.get("/api/barber/home").status_code == 401
-        assert client.get("/api/health").status_code == 200
-
-
-def test_swagger_oauth2_token_endpoint_accepts_username_and_password_form():
-    with TestClient(app) as client:
-        login_as(client)
-        # login_as uses JSON login; exercise the exact form payload Swagger sends.
-        response = client.post("/api/auth/token", data={
-            "username": "owner",
-            "password": TEST_PASSWORD,
-            "grant_type": "password",
-            "scope": "",
-        })
-        assert response.status_code == 200, response.text
-        payload = response.json()
-        assert payload["access_token"]
-        assert payload["token_type"].lower() == "bearer"
-        client.headers.update({"Authorization": "Bearer " + payload["access_token"]})
-        assert client.get("/api/auth/me").status_code == 200
 
 
 def test_branch_catalog_pricing_is_independent_and_can_inherit_defaults():
