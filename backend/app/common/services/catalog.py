@@ -4,9 +4,9 @@ from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from ...models import Branch, BranchServicePricing, Service
+from ...models import Branch, BranchServicePricing, Organization, OrganizationMembership, Service
 from ..schemas.catalog import (
-    BranchCreate, BranchUpdate, BranchServiceOverride, ServiceCreate, ServiceUpdate,
+    BranchCreate, BranchUpdate, BranchServiceOverride, OrganizationCreate, ServiceCreate, ServiceUpdate,
 )
 
 
@@ -166,4 +166,39 @@ def set_branch_service_override(
         "price": float(override.price_override if override.price_override is not None else service.default_price),
         "duration_minutes": override.duration_override_minutes or service.default_duration_minutes,
         "is_available": override.is_available,
+    }
+
+
+def list_organizations(db: Session, user: dict) -> list[dict]:
+    rows = db.query(Organization, OrganizationMembership).join(
+        OrganizationMembership, OrganizationMembership.organization_id == Organization.id
+    ).filter(
+        OrganizationMembership.staff_user_id == user["id"],
+        OrganizationMembership.is_active.is_(True),
+    ).order_by(Organization.name, Organization.id).all()
+    return [{
+        "id": organization.id, "name": organization.name,
+        "legal_name": organization.legal_name, "phone": organization.phone,
+        "email": organization.email, "role": membership.role,
+        "is_current": organization.id == user["organization_id"],
+    } for organization, membership in rows]
+
+
+def create_organization(db: Session, user: dict, payload: OrganizationCreate) -> dict:
+    organization = Organization(
+        name=payload.name.strip(), legal_name=payload.legal_name.strip(),
+        phone=payload.phone.strip(), email=payload.email.strip(),
+    )
+    db.add(organization)
+    db.flush()
+    db.add(OrganizationMembership(
+        organization_id=organization.id, staff_user_id=user["id"], role="owner",
+        is_active=True,
+    ))
+    db.commit()
+    db.refresh(organization)
+    return {
+        "id": organization.id, "name": organization.name,
+        "legal_name": organization.legal_name, "phone": organization.phone,
+        "email": organization.email, "role": "owner",
     }
