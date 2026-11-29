@@ -123,14 +123,16 @@ export default function CatalogManagementPage() {
   useEffect(() => {
     if (!branchId) return;
     let active = true;
-    loadServices(branchId)
-      .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Unable to load the catalog.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
+    const timer = window.setTimeout(() => {
+      loadServices(branchId)
+        .catch((cause) => {
+          if (active) setError(cause instanceof Error ? cause.message : "Unable to load the catalog.");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 0);
+    return () => { active = false; window.clearTimeout(timer); };
   }, [branchId, loadServices]);
 
   function updateBranchDraft(id: number, patch: Partial<BranchPricingDraft>) {
