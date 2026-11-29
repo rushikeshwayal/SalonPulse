@@ -1,13 +1,13 @@
 "use client";
-import {FormEvent,useEffect,useState} from "react";
+import {FormEvent,useCallback,useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
 import {ArrowRight,Scissors,ShieldCheck} from "@/components/icons";
 import {api} from "@/lib/api";
 import type {AuthResult,StaffUser} from "@/lib/types";
 export default function LoginPage(){
  const router=useRouter();const [mode,setMode]=useState<"login"|"change">("login");const [identifier,setIdentifier]=useState("");const [password,setPassword]=useState("");const [currentPassword,setCurrentPassword]=useState("");const [nextPassword,setNextPassword]=useState("");const [confirm,setConfirm]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
- const enter=(user:StaffUser)=>router.replace(user.role==="owner"?"/owner":"/barber");
- useEffect(()=>{if(!sessionStorage.getItem("salonpulse_token"))return;api<StaffUser>("/api/auth/me").then((user)=>{if(user.must_change_password){setMode("change");setCurrentPassword("");}else enter(user);}).catch(()=>sessionStorage.removeItem("salonpulse_token"));},[]);
+ const enter=useCallback((user:StaffUser)=>router.replace(user.role==="owner"?"/owner":"/barber"),[router]);
+ useEffect(()=>{if(!sessionStorage.getItem("salonpulse_token"))return;api<StaffUser>("/api/auth/me").then((user)=>{if(user.must_change_password){setMode("change");setCurrentPassword("");}else enter(user);}).catch(()=>sessionStorage.removeItem("salonpulse_token"));},[enter]);
  async function login(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError("");try{const r=await api<AuthResult>("/api/auth/login",{method:"POST",body:JSON.stringify({identifier:identifier.trim(),password})});sessionStorage.setItem("salonpulse_token",r.access_token);if(r.user.must_change_password){setCurrentPassword(password);setMode("change");}else enter(r.user);}catch(x){setError(x instanceof Error?x.message:"Unable to sign in.");}finally{setBusy(false);}}
  async function change(e:FormEvent<HTMLFormElement>){e.preventDefault();setError("");if(nextPassword.length<12)return setError("Use at least 12 characters.");if(nextPassword!==confirm)return setError("The new passwords do not match.");setBusy(true);try{const r=await api<{user:StaffUser}>("/api/auth/change-password",{method:"POST",body:JSON.stringify({current_password:currentPassword,new_password:nextPassword})});enter(r.user);}catch(x){setError(x instanceof Error?x.message:"Unable to update password.");}finally{setBusy(false);}}
  function logout(){sessionStorage.removeItem("salonpulse_token");setMode("login");setPassword("");setCurrentPassword("");setNextPassword("");setConfirm("");setError("");}
