@@ -108,6 +108,7 @@ export default function CatalogManagementPage() {
       .then((rows) => {
         if (!active) return;
         setBranches(rows);
+        setLoading(true);
         setBranchId(rows[0] ? String(rows[0].id) : "");
       })
       .catch((cause) => {
@@ -122,7 +123,6 @@ export default function CatalogManagementPage() {
   useEffect(() => {
     if (!branchId) return;
     let active = true;
-    setLoading(true);
     loadServices(branchId)
       .catch((cause) => {
         if (active) setError(cause instanceof Error ? cause.message : "Unable to load the catalog.");
@@ -279,7 +279,7 @@ export default function CatalogManagementPage() {
         </div>
         <label className="field-label catalog-branch-select">
           Configure branch
-          <select value={branchId} onChange={(event) => setBranchId(event.target.value)}>
+          <select value={branchId} onChange={(event) => { setLoading(true); setBranchId(event.target.value); }}>
             {branches.map((branch) => (
               <option key={branch.id} value={branch.id}>{branch.name}</option>
             ))}
