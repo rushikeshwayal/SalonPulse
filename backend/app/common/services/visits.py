@@ -134,7 +134,7 @@ def update_visit(db: Session, user: dict, visit_id: int, payload: VisitUpdate) -
         db.query(VisitService).filter_by(visit_id=visit.id).delete(synchronize_session=False)
         db.flush()
         for line in resolved_lines:
-            db.add(VisitService(visit_id=visit.id, visit_id=visit.id, **line))
+            db.add(VisitService(visit_id=visit.id, **line))
 
     visit.updated_by_user_id = user["id"]
     db.flush()
