@@ -1,6 +1,6 @@
 # SalonPulse
 
-SalonPulse is a salon operations demo built with **FastAPI**, **SQLAlchemy**, **Pydantic**, **Supabase PostgreSQL/SQLite**, and a static mobile-friendly frontend. The API supports authenticated owner/barber workspaces, service visits, visit version history, customer feedback, barber-specific notifications and owner reporting. Messaging is mock-only; it does not send WhatsApp messages.
+SalonPulse is a salon operations demo built with **FastAPI**, **SQLAlchemy**, **Pydantic**, **Supabase PostgreSQL/SQLite**, and a **Next.js production frontend**. A legacy static frontend remains available as the FastAPI root-page fallback during the transition. The API supports authenticated owner/barber workspaces, service visits, visit version history, customer feedback, barber-specific notifications and owner reporting. Messaging is mock-only; it does not send WhatsApp messages.
 
 ## Features
 
