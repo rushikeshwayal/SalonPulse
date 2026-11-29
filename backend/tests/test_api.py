@@ -457,8 +457,8 @@ def test_organization_catalog_branch_price_override_and_availability():
 def test_openapi_declares_bearer_auth_for_all_protected_api_operations():
     schema = app.openapi()
     scheme = schema["components"]["securitySchemes"]["BearerAuth"]
-    assert scheme["type"] == "http"
-    assert scheme["scheme"] == "bearer"
+    assert scheme["type"] == "oauth2"
+    assert scheme["flows"]["password"]["tokenUrl"] == "/api/auth/token"
 
     for path, path_item in schema["paths"].items():
         if not path.startswith("/api/") or path in {"/api/auth/login", "/api/health"}:
@@ -468,6 +468,7 @@ def test_openapi_declares_bearer_auth_for_all_protected_api_operations():
                 assert {"BearerAuth": []} in operation.get("security", []), path
 
     assert "security" not in schema["paths"]["/api/auth/login"]["post"]
+    assert "security" not in schema["paths"]["/api/auth/token"]["post"]
     assert "security" not in schema["paths"]["/api/health"]["get"]
 
 
@@ -499,3 +500,21 @@ def test_protected_api_still_requires_bearer_token():
         assert client.get("/api/owner/home").status_code == 401
         assert client.get("/api/barber/home").status_code == 401
         assert client.get("/api/health").status_code == 200
+
+
+def test_swagger_oauth2_token_endpoint_accepts_username_and_password_form():
+    with TestClient(app) as client:
+        login_as(client)
+        # login_as uses JSON login; exercise the exact form payload Swagger sends.
+        response = client.post("/api/auth/token", data={
+            "username": "owner",
+            "password": TEST_PASSWORD,
+            "grant_type": "password",
+            "scope": "",
+        })
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        assert payload["access_token"]
+        assert payload["token_type"].lower() == "bearer"
+        client.headers.update({"Authorization": "Bearer " + payload["access_token"]})
+        assert client.get("/api/auth/me").status_code == 200
