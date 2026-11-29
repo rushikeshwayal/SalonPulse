@@ -24,7 +24,7 @@ backend/app/
   config.py                  # Environment configuration and paths
   database.py                # SQLAlchemy engine, Base, sessions, get_db
   dependencies.py             # Signed-in user, owner and barber access checks
-  middleware.py              # Authentication middleware
+  middleware.py              # Authentication and rate-limiting middleware
   security.py                # Password hashing and bearer tokens
   seed.py                    # Local fictional demo seed data
   common/
@@ -139,9 +139,9 @@ Open the frontend at http://127.0.0.1:8000, API docs at http://127.0.0.1:8000/do
 - `DATABASE_URL`: leave blank for local SQLite; Vercel requires a Supabase PostgreSQL connection URL. Prefer the transaction pooler for serverless deployments.
 - `APP_AUTH_SECRET`: local-only sample value in `.env.example`; set a long, unique secret in Vercel Project Settings for production. Never commit a live secret.
 - `TOKEN_TTL_SECONDS`: bearer-token lifetime; defaults to 8 hours.
-- `PBKDF2_ITERATIONS`: password-hashing work factor; defaults to 420,000.
+- `PBKDF2_ITERATIONS`: password-hashing work factor; defaults to 420,000.\n- `RATE_LIMIT_REDIS_URL`: required on Vercel for distributed rate limiting across serverless instances; local development can use the in-process fallback.
 
-For production, configure `DATABASE_URL` and `APP_AUTH_SECRET` in Vercel's environment variables, then redeploy. Schema changes are applied using the checked-in migrations under `supabase/migrations/`; the serverless startup deliberately does not call `create_all()` or seed PostgreSQL tables.
+For production, configure `DATABASE_URL`, `APP_AUTH_SECRET`, and `RATE_LIMIT_REDIS_URL` in Vercel's environment variables, then redeploy. Redis is required so throttles are shared across serverless instances; the local in-memory fallback is for development only. Schema changes are applied using the checked-in migrations under `supabase/migrations/`; the serverless startup deliberately does not call `create_all()` or seed PostgreSQL tables.
 
 ## Tests
 
@@ -155,4 +155,4 @@ node --check ../frontend/app.js
 
 ## Important limitations
 
-This is still a demo using fictional seed data. WhatsApp delivery is not implemented, notifications are generated from recorded customer feedback, and there is no external production identity provider, password-reset flow, rate limiting, or formal data-retention policy. Review those requirements before handling real customer data at scale.
+This is still a demo using fictional seed data. WhatsApp delivery is not implemented, notifications are generated from recorded customer feedback, and there is no external production identity provider, password-reset flow, or formal data-retention policy. Login and API rate limits are enforced; production requires a shared Redis instance. Review those requirements before handling real customer data at scale.
