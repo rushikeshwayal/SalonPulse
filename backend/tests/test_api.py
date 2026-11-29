@@ -43,8 +43,8 @@ def test_demo_api_happy_path():
             "customer_id": customers[0]["id"],
             "branch_id": branch["id"],
             "barber_id": barber["id"],
-            "service_name": "Test haircut",
-            "amount": 350,
+            "service_name": "Haircut",
+            "amount": 300,
             "messaging_consent": True,
         })
         assert visit_response.status_code == 201
@@ -174,7 +174,7 @@ def test_roles_audit_versions_and_barber_rating():
             "change_note": "Corrected checkout total",
         })
         assert edited.status_code == 200, edited.text
-        assert edited.json()["visit"]["amount"] == 450
+        assert edited.json()["visit"]["amount"] == 400
 
         history = client.get(f"/api/visits/{visit['id']}/history")
         assert history.status_code == 200
@@ -262,7 +262,7 @@ def test_customer_visit_numbering_and_latest_only_editing():
             "change_note": "Corrected latest visit price",
         })
         assert latest_edit.status_code == 200, latest_edit.text
-        assert latest_edit.json()["visit"]["amount"] == 200
+        assert latest_edit.json()["visit"]["amount"] == 150
 
         reassignment = client.patch(f"/api/visits/{second_visit_id}", json={
             "customer_id": first_record["customer_id"] + 1,
