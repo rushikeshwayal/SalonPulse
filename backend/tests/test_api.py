@@ -452,3 +452,50 @@ def test_organization_catalog_branch_price_override_and_availability():
             }],
         })
         assert rejected.status_code == 400
+
+
+def test_openapi_declares_bearer_auth_for_all_protected_api_operations():
+    schema = app.openapi()
+    scheme = schema["components"]["securitySchemes"]["BearerAuth"]
+    assert scheme["type"] == "http"
+    assert scheme["scheme"] == "bearer"
+
+    for path, path_item in schema["paths"].items():
+        if not path.startswith("/api/") or path in {"/api/auth/login", "/api/health"}:
+            continue
+        for operation in path_item.values():
+            if isinstance(operation, dict) and "responses" in operation:
+                assert {"BearerAuth": []} in operation.get("security", []), path
+
+    assert "security" not in schema["paths"]["/api/auth/login"]["post"]
+    assert "security" not in schema["paths"]["/api/health"]["get"]
+
+
+def test_login_rate_limit_returns_429_after_five_attempts():
+    from app import middleware as auth_middleware
+
+    key = "salonpulse:rl:login:testclient"
+    auth_middleware._local_hits.pop(key, None)
+    try:
+        with TestClient(app) as client:
+            for _ in range(5):
+                response = client.post("/api/auth/login", json={
+                    "identifier": "not-a-real-account",
+                    "password": "Wrong-Password-123!",
+                })
+                assert response.status_code == 401
+            limited = client.post("/api/auth/login", json={
+                "identifier": "not-a-real-account",
+                "password": "Wrong-Password-123!",
+            })
+            assert limited.status_code == 429
+            assert limited.headers["retry-after"] == "900"
+    finally:
+        auth_middleware._local_hits.pop(key, None)
+
+
+def test_protected_api_still_requires_bearer_token():
+    with TestClient(app) as client:
+        assert client.get("/api/owner/home").status_code == 401
+        assert client.get("/api/barber/home").status_code == 401
+        assert client.get("/api/health").status_code == 200
