@@ -20,7 +20,7 @@ export function WorkspaceFrame({children}:{children:React.ReactNode}){
  function signOut(){sessionStorage.removeItem("salonpulse_token");setProfileOpen(false);router.replace("/login");}
  const displayName=user?.display_name||user?.username||"User";
  const initials=displayName.split(/\s+/).filter(Boolean).slice(0,2).map((part)=>part.charAt(0)).join("").toUpperCase();
- if(loading||!user||!data)return <main className="loading-screen"><span className="loading-mark"><Scissors size={21}/></span><p>Preparing your workspace…</p>{error?<p className="alert-error">{error}</p>:null}</main>;
+ if(loading||!user||!data)return <main className="loading-screen"><span className="loading-mark"><Scissors size={21}/></span><p>Preparing your workspace…</p>{error?<><p className="alert-error">{error}</p><button className="button-secondary" type="button" onClick={()=>window.location.reload()}>Retry</button></>:null}</main>;
  return <div className="app-shell">
   <header className="app-header">
    <Link href={owner?"/owner":"/barber"} className="brand-lockup"><span className="brand-mark"><Scissors size={20}/></span><span><strong>SalonPulse</strong><small>Customer experience workspace</small></span></Link>
