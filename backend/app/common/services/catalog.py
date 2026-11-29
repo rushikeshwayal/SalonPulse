@@ -63,7 +63,14 @@ def update_branch(db: Session, user: dict, branch_id: int, payload: BranchUpdate
             "name": branch.name, "location": branch.location}
 
 
-def list_services(db: Session, user: dict, branch_id: int | None = None) -> list[dict]:
+def list_services(
+    db: Session,
+    user: dict,
+    branch_id: int | None = None,
+    *,
+    include_unavailable: bool = False,
+    include_inactive: bool = False,
+) -> list[dict]:
     organization_id = _organization_id(user)
     if user["role"] == "barber":
         branch_id = user.get("branch_id")
@@ -75,13 +82,14 @@ def list_services(db: Session, user: dict, branch_id: int | None = None) -> list
         & (BranchServicePricing.branch_id == branch_id),
     ).filter(
         Service.organization_id == organization_id,
-        Service.is_active.is_(True),
     )
+    if not include_inactive:
+        query = query.filter(Service.is_active.is_(True))
     rows = query.order_by(Service.sort_order, Service.name, Service.id).all()
     result = []
     for service, override in rows:
         available = override.is_available if override else True
-        if not available:
+        if not available and not include_unavailable:
             continue
         result.append({
             "id": service.id,
@@ -90,13 +98,18 @@ def list_services(db: Session, user: dict, branch_id: int | None = None) -> list
             "category": service.category,
             "default_price": float(service.default_price),
             "price": float(override.price_override if override and override.price_override is not None else service.default_price),
+            "price_override": float(override.price_override) if override and override.price_override is not None else None,
+            "uses_default_price": not override or override.price_override is None,
             "default_duration_minutes": service.default_duration_minutes,
             "duration_minutes": (
                 override.duration_override_minutes
                 if override and override.duration_override_minutes is not None
                 else service.default_duration_minutes
             ),
+            "duration_override_minutes": override.duration_override_minutes if override else None,
+            "uses_default_duration": not override or override.duration_override_minutes is None,
             "is_available": available,
+            "is_active": service.is_active,
             "branch_id": branch_id,
         })
     return result
@@ -153,19 +166,52 @@ def set_branch_service_override(
     override = db.query(BranchServicePricing).filter_by(
         branch_id=branch.id, service_id=service.id
     ).first()
+    before = None if not override else {
+        "price_override": float(override.price_override) if override.price_override is not None else None,
+        "duration_override_minutes": override.duration_override_minutes,
+        "is_available": override.is_available,
+    }
     if not override:
         override = BranchServicePricing(branch_id=branch.id, service_id=service.id)
         db.add(override)
-    override.price_override = payload.price
-    override.duration_override_minutes = payload.duration_minutes
-    override.is_available = payload.is_available
+    if "price" in payload.model_fields_set:
+        override.price_override = payload.price
+    if "duration_minutes" in payload.model_fields_set:
+        override.duration_override_minutes = payload.duration_minutes
+    if payload.is_available is not None:
+        override.is_available = payload.is_available
     override.updated_at = datetime.utcnow()
+
+    if (
+        override.price_override is None
+        and override.duration_override_minutes is None
+        and override.is_available is True
+    ):
+        db.delete(override)
+        after = None
+    else:
+        after = {
+            "price_override": float(override.price_override) if override.price_override is not None else None,
+            "duration_override_minutes": override.duration_override_minutes,
+            "is_available": override.is_available,
+        }
+    from ..projections.audit import add_audit
+    add_audit(
+        db, user, "catalog.branch_override", "branch_service_pricing",
+        service.id, before, after,
+        f"Branch pricing updated for {branch.name}",
+    )
     db.commit()
     return {
-        "branch_id": branch.id, "service_id": service.id,
-        "price": float(override.price_override if override.price_override is not None else service.default_price),
-        "duration_minutes": override.duration_override_minutes or service.default_duration_minutes,
-        "is_available": override.is_available,
+        "branch_id": branch.id,
+        "service_id": service.id,
+        "default_price": float(service.default_price),
+        "price": float(override.price_override if after and override.price_override is not None else service.default_price) if after else float(service.default_price),
+        "uses_default_price": not after or override.price_override is None,
+        "default_duration_minutes": service.default_duration_minutes,
+        "duration_minutes": override.duration_override_minutes if after and override.duration_override_minutes is not None else service.default_duration_minutes,
+        "uses_default_duration": not after or override.duration_override_minutes is None,
+        "is_available": override.is_available if after else True,
     }
 
 
