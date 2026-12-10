@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import styles from "./contact-form.module.css";
 
 type SubmissionState = "idle" | "sending" | "sent" | "error";
+
+const inputClass =
+  "w-full rounded-lg border border-[#ddd9e8] bg-white/80 px-3 py-2.5 text-xs text-[#292438] outline-none transition placeholder:text-[#9a95a5] focus:border-[#6956d8] focus:ring-4 focus:ring-[#6956d8]/15";
 
 export default function ContactForm() {
   const [submissionState, setSubmissionState] = useState<SubmissionState>("idle");
@@ -48,11 +50,11 @@ export default function ContactForm() {
           : "Your message will be sent to the XRS team through Web3Forms.";
 
   return (
-    <form className={styles.form} onSubmit={onSubmit}>
-      <div className={styles.field}>
-        <label htmlFor="contact-name">Your name</label>
+    <form className="grid w-full max-w-xl gap-3.5" onSubmit={onSubmit}>
+      <div className="grid gap-1.5">
+        <label className="text-[10px] font-semibold text-[#494456]" htmlFor="contact-name">Your name</label>
         <input
-          className={styles.input}
+          className={inputClass}
           id="contact-name"
           name="name"
           autoComplete="name"
@@ -60,10 +62,10 @@ export default function ContactForm() {
           maxLength={100}
         />
       </div>
-      <div className={styles.field}>
-        <label htmlFor="contact-email">Email address</label>
+      <div className="grid gap-1.5">
+        <label className="text-[10px] font-semibold text-[#494456]" htmlFor="contact-email">Email address</label>
         <input
-          className={styles.input}
+          className={inputClass}
           id="contact-email"
           name="email"
           type="email"
@@ -72,10 +74,10 @@ export default function ContactForm() {
           maxLength={254}
         />
       </div>
-      <div className={styles.field}>
-        <label htmlFor="contact-phone">Phone number <span>(optional)</span></label>
+      <div className="grid gap-1.5">
+        <label className="text-[10px] font-semibold text-[#494456]" htmlFor="contact-phone">Phone number <span className="font-normal text-[#777281]">(optional)</span></label>
         <input
-          className={styles.input}
+          className={inputClass}
           id="contact-phone"
           name="phone"
           type="tel"
@@ -83,10 +85,10 @@ export default function ContactForm() {
           maxLength={40}
         />
       </div>
-      <div className={styles.field}>
-        <label htmlFor="contact-message">How can we help?</label>
+      <div className="grid gap-1.5">
+        <label className="text-[10px] font-semibold text-[#494456]" htmlFor="contact-message">How can we help?</label>
         <textarea
-          className={styles.textarea}
+          className={`${inputClass} min-h-28 resize-y`}
           id="contact-message"
           name="message"
           required
@@ -96,21 +98,21 @@ export default function ContactForm() {
         />
       </div>
       <input
-        className={styles.honeypot}
+        className="sr-only"
         type="checkbox"
         name="botcheck"
         tabIndex={-1}
         aria-hidden="true"
       />
       <button
-        className={styles.submitButton}
+        className="flex min-h-11 items-center justify-between rounded-lg bg-[#6956d8] px-4 text-[11px] font-semibold text-white shadow-[0_8px_18px_rgba(84,64,190,0.16)] transition hover:-translate-y-0.5 hover:bg-[#5844c5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6956d8] disabled:cursor-not-allowed disabled:opacity-60"
         type="submit"
         disabled={!accessKey || submissionState === "sending"}
       >
         {submissionState === "sending" ? "Sending…" : "Send message"}
-        <span aria-hidden="true">↗</span>
+        <span aria-hidden="true" className="text-base font-normal">↗</span>
       </button>
-      <p className={styles.status} role="status" aria-live="polite">
+      <p className="min-h-7 text-[9px] leading-relaxed text-[#625d70]" role="status" aria-live="polite">
         {statusMessage}
       </p>
     </form>
