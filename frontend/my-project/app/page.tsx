@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import ContactForm from "./contact-form";
 import styles from "./landing.module.css";
 
 export const metadata: Metadata = {
@@ -366,10 +367,14 @@ export default function HomePage() {
 
         <section className={styles.contactSection} id="contact" aria-labelledby="contact-title">
           <div className={styles.contactInner}>
-            <div><p className={styles.sectionKicker}>LET’S TALK SALON OPERATIONS</p><h2 id="contact-title">Make room for<br /><span>better work.</span></h2><p>Connect with XRS to discuss SalonPulse, product access, or a walkthrough of the current workspace.</p></div>
+            <div>
+              <p className={styles.sectionKicker}>LET’S TALK SALON OPERATIONS</p>
+              <h2 id="contact-title">Make room for<br /><span>better work.</span></h2>
+              <p>Tell us what you are looking for. The XRS team can answer questions about SalonPulse, access, or a walkthrough.</p>
+            </div>
             <div className={styles.contactActions}>
+              <ContactForm />
               <Link className={styles.primaryButton} href="/login">Already have an account? Sign in <Arrow diagonal /></Link>
-              <p>Need a new account or current plan details? Reach out to the XRS team.</p>
             </div>
           </div>
         </section>

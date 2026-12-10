@@ -1,0 +1,111 @@
+.form {
+  display: grid;
+  gap: 13px;
+  width: 100%;
+  max-width: 470px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field label {
+  color: #494456;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.field label span {
+  color: #777281;
+  font-weight: 400;
+}
+
+.input,
+.textarea {
+  width: 100%;
+  border: 1px solid rgb(48 42 68 / 16%);
+  border-radius: 9px;
+  padding: 11px 12px;
+  background: rgb(255 255 255 / 72%);
+  color: #292438;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.input:focus-visible,
+.textarea:focus-visible {
+  border-color: #6956d8;
+  box-shadow: 0 0 0 3px rgb(105 86 216 / 16%);
+}
+
+.textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.submitButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  border: 0;
+  border-radius: 9px;
+  padding: 0 15px;
+  background: #6956d8;
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgb(84 64 190 / 16%);
+  transition: transform 140ms ease, background-color 140ms ease, opacity 140ms ease;
+}
+
+.submitButton:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #5844c5;
+}
+
+.submitButton:focus-visible {
+  outline: 3px solid rgb(105 86 216 / 35%);
+  outline-offset: 3px;
+}
+
+.submitButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.submitButton span {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.status {
+  min-height: 30px;
+  margin: -3px 0 0;
+  color: #625d70;
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.honeypot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input,
+  .textarea,
+  .submitButton {
+    transition: none;
+  }
+}
