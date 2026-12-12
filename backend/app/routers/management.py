@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 
 from ..common.bootstrap import build_bootstrap
 from ..common.services.audit import list_audit_logs
-from ..common.services.demo import reset
 from ..common.services.feedback import create_feedback, list_feedback
 from ..common.services.insights import get_insights
 from ..common.services.messages import list_messages
@@ -81,10 +80,6 @@ def create_customer_rating(payload: CustomerRatingCreate, db: Session = Depends(
 def get_staff_users(db: Session = Depends(get_db), user: dict = Depends(require_owner)):
     return list_staff(db, user)
 
-
-@router.post("/api/demo/reset")
-def reset_demo(user: dict = Depends(require_owner), db: Session = Depends(get_db)):
-    return reset(db, user)
 
 
 @router.get("/api/bootstrap")
