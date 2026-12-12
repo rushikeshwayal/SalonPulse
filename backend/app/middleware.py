@@ -1,7 +1,8 @@
-"""Authentication and rate limiting middleware.
+"""Authentication and database-backed rate limiting middleware.
 
-Login and API throttles use Redis in production (shared across serverless
-instances). Local development uses a bounded in-process fallback only.
+PostgreSQL stores shared counters so limits are consistent across Vercel
+serverless instances. Local SQLite development uses a bounded in-process
+fallback; production never silently falls back to per-instance counters.
 """
 
 from __future__ import annotations
@@ -12,8 +13,9 @@ from collections import defaultdict, deque
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
-from .config import RATE_LIMIT_REDIS_URL
+from .config import DATABASE_URL
 from .database import SessionLocal
 from .models import Barber, Branch, OrganizationMembership, StaffUser
 from .security import actor_view, verify_access_token
@@ -23,29 +25,21 @@ _LOGIN_WINDOW_SECONDS = 15 * 60
 _API_LIMIT = 120
 _API_WINDOW_SECONDS = 60
 _local_hits: dict[str, deque[float]] = defaultdict(deque)
-_redis = None
+_last_db_cleanup = 0.0
+_DB_CLEANUP_INTERVAL_SECONDS = 60
 
 
-async def _is_rate_limited(key: str, limit: int, window: int) -> bool:
-    """Return true when the shared or local sliding window is exhausted."""
-    global _redis
-    if RATE_LIMIT_REDIS_URL:
-        try:
-            if _redis is None:
-                from redis.asyncio import Redis
-                _redis = Redis.from_url(RATE_LIMIT_REDIS_URL, decode_responses=True)
-            count = await _redis.eval(
-                "local n = redis.call('INCR', KEYS[1]); "
-                "if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; "
-                "return n",
-                1, key, window,
-            )
-            return count > limit
-        except Exception:
-            # Fail closed: a production request must not bypass throttling if
-            # its shared limiter is unavailable.
-            return True
+def _key_digest(key: str) -> str:
+    """Avoid storing raw client IPs or bearer-token-derived identifiers."""
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
+
+def _is_postgres() -> bool:
+    return DATABASE_URL.startswith(("postgresql://", "postgresql+psycopg://"))
+
+
+def _is_rate_limited_local(key: str, limit: int, window: int) -> bool:
+    """Bounded in-process limiter for local SQLite development only."""
     now = time.monotonic()
     hits = _local_hits[key]
     while hits and hits[0] <= now - window:
@@ -64,15 +58,89 @@ async def _is_rate_limited(key: str, limit: int, window: int) -> bool:
     return False
 
 
-async def _clear_login_failures(key: str) -> None:
-    if RATE_LIMIT_REDIS_URL:
+def _is_rate_limited_postgres(key: str, limit: int, window: int) -> bool:
+    """Atomically increment a shared TTL counter in Supabase PostgreSQL.
+
+    The upsert is atomic across concurrent serverless instances and mirrors the
+    Redis INCR + first-hit expiry behavior used previously.
+    """
+    global _last_db_cleanup
+    digest = _key_digest(key)
+    now = time.monotonic()
+
+    with SessionLocal() as db:
+        if now - _last_db_cleanup >= _DB_CLEANUP_INTERVAL_SECONDS:
+            db.execute(text(
+                "DELETE FROM private.rate_limit_buckets WHERE expires_at <= now()"
+            ))
+            _last_db_cleanup = now
+
+        result = db.execute(
+            text(
+                """
+                INSERT INTO private.rate_limit_buckets (key_hash, hit_count, expires_at)
+                VALUES (
+                    :key_hash,
+                    1,
+                    now() + make_interval(secs => :window_seconds)
+                )
+                ON CONFLICT (key_hash) DO UPDATE
+                SET
+                    hit_count = CASE
+                        WHEN private.rate_limit_buckets.expires_at <= now() THEN 1
+                        ELSE private.rate_limit_buckets.hit_count + 1
+                    END,
+                    expires_at = CASE
+                        WHEN private.rate_limit_buckets.expires_at <= now()
+                            THEN now() + make_interval(secs => :window_seconds)
+                        ELSE private.rate_limit_buckets.expires_at
+                    END
+                RETURNING hit_count
+                """
+            ),
+            {"key_hash": digest, "window_seconds": window},
+        )
+        count = result.scalar_one()
+        db.commit()
+
+    return count > limit
+
+
+async def _is_rate_limited(key: str, limit: int, window: int) -> bool:
+    """Return true when the shared production or local development limit is hit."""
+    if _is_postgres():
         try:
-            if _redis is not None:
-                await _redis.delete(key)
+            return _is_rate_limited_postgres(key, limit, window)
         except Exception:
+            # Fail closed: missing migration or database outage must not bypass
+            # login/API protections. /api/health remains available for diagnosis.
+            return True
+    return _is_rate_limited_local(key, limit, window)
+
+
+def _clear_login_failures_local(key: str) -> None:
+    _local_hits.pop(key, None)
+
+
+def _clear_login_failures_postgres(key: str) -> None:
+    with SessionLocal() as db:
+        db.execute(
+            text("DELETE FROM private.rate_limit_buckets WHERE key_hash = :key_hash"),
+            {"key_hash": _key_digest(key)},
+        )
+        db.commit()
+
+
+async def _clear_login_failures(key: str) -> None:
+    if _is_postgres():
+        try:
+            _clear_login_failures_postgres(key)
+        except Exception:
+            # A successful login should not be converted into an error solely
+            # because best-effort counter cleanup failed.
             pass
     else:
-        _local_hits.pop(key, None)
+        _clear_login_failures_local(key)
 
 
 def install_auth_middleware(app: FastAPI) -> None:
