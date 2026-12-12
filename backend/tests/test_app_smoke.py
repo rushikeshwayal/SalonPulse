@@ -48,6 +48,3 @@ def test_openapi_contains_bearer_authentication():
     schema = response.json()
     assert "BearerAuth" in schema["components"]["securitySchemes"]
     assert "/api/auth/login" in schema["paths"]
-    assert "/api/owner/home" not in schema["paths"] or isinstance(
-        schema["paths"]["/api/owner/home"], dict
-    )
