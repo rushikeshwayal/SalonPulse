@@ -1,34 +1,19 @@
-"""SalonPulse application composition root.
-
-Shared infrastructure is initialized here. Owner and barber feature routers are
-mounted independently so authentication, APIs and OpenAPI docs remain organized
-by panel. Legacy routes remain available but are hidden from OpenAPI during the
-compatibility period.
-"""
+"""SalonPulse FastAPI application entry point."""
 
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 
+# Register all ORM models with the shared SQLAlchemy metadata.
 from . import models as _models  # noqa: F401
 from .config import FRONTEND_DIR
-from .database import get_db
 from .middleware import install_auth_middleware
-from .models import (
-    AuditLog,
-    Barber,
-    Branch,
-    Customer,
-    CustomerRating,
-    Feedback,
-    MessageLog,
-    RecoveryTask,
-    StaffUser,
-    Visit,
-    VisitService,
-)
+
+# Shared routers
 from .common.auth.route import router as auth_router
 from .common.system.route import router as system_router
+
+# Owner panel routers
 from .owner.home.route import router as owner_home_router
 from .owner.finance.route import router as owner_finance_router
 from .owner.catalog.route import router as owner_catalog_router
@@ -41,17 +26,22 @@ from .owner.messages.route import router as owner_messages_router
 from .owner.audit.route import router as owner_audit_router
 from .owner.staff.route import router as owner_staff_router
 from .owner.ratings.route import router as owner_ratings_router
+
+# Barber panel routers
 from .barber.home.route import router as barber_home_router
 from .barber.catalog.route import router as barber_catalog_router
 from .barber.customers.route import router as barber_customers_router
 from .barber.visits.route import router as barber_visits_router
 from .barber.notifications.route import router as barber_notifications_router
 from .barber.ratings.route import router as barber_ratings_router
+
+# Legacy compatibility routers
 from .routers import catalog as legacy_catalog
 from .routers import customers as legacy_customers
 from .routers import management as legacy_management
 from .routers import notifications as legacy_notifications
 from .routers import visits as legacy_visits
+
 
 OPENAPI_TAGS = [
     {
@@ -86,7 +76,10 @@ OPENAPI_TAGS = [
         "name": "Owner / Feedback",
         "description": "Customer feedback inbox and management feedback operations.",
     },
-    {"name": "Owner / Recovery", "description": "Customer service recovery queue."},
+    {
+        "name": "Owner / Recovery",
+        "description": "Customer service recovery queue.",
+    },
     {
         "name": "Owner / Insights",
         "description": "Branch and employee performance analytics.",
@@ -99,7 +92,10 @@ OPENAPI_TAGS = [
         "name": "Owner / Audit",
         "description": "Internal audit history restricted to owner accounts.",
     },
-    {"name": "Owner / Staff", "description": "Staff accounts and assignments."},
+    {
+        "name": "Owner / Staff",
+        "description": "Staff accounts and assignments.",
+    },
     {
         "name": "Owner / Customer Ratings",
         "description": "Business-wide customer interaction ratings recorded by staff.",
@@ -130,21 +126,28 @@ OPENAPI_TAGS = [
     },
 ]
 
+
 app = FastAPI(
     title="SalonPulse API",
     version="0.2.0",
-    description="Salon operations API with separate owner and barber panels. Messaging is mock-only.",
+    description=(
+        "Salon operations API with separate owner and barber panels. "
+        "Messaging is mock-only."
+    ),
     openapi_tags=OPENAPI_TAGS,
 )
+
+# The legacy browser frontend is served from the repository's frontend directory.
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
 install_auth_middleware(app)
 
 # Shared APIs
 app.include_router(auth_router)
 app.include_router(system_router)
 
-# Canonical, documented panel APIs
-for panel_router in (
+# Canonical, documented owner and barber APIs
+PANEL_ROUTERS = (
     owner_home_router,
     owner_finance_router,
     owner_catalog_router,
@@ -163,14 +166,17 @@ for panel_router in (
     barber_visits_router,
     barber_notifications_router,
     barber_ratings_router,
-):
-    app.include_router(panel_router)
+)
+
+for router in PANEL_ROUTERS:
+    app.include_router(router)
 
 
 def custom_openapi():
     """Expose the middleware-enforced bearer requirement in Swagger/OpenAPI."""
     if app.openapi_schema:
         return app.openapi_schema
+
     schema = get_openapi(
         title=app.title,
         version=app.version,
@@ -178,9 +184,10 @@ def custom_openapi():
         routes=app.routes,
         tags=OPENAPI_TAGS,
     )
-    schema.setdefault("components", {}).setdefault("securitySchemes", {})[
-        "BearerAuth"
-    ] = {
+
+    schema.setdefault("components", {}).setdefault(
+        "securitySchemes", {}
+    )["BearerAuth"] = {
         "type": "oauth2",
         "flows": {
             "password": {
@@ -188,33 +195,41 @@ def custom_openapi():
                 "scopes": {},
             }
         },
-        "description": "Enter your SalonPulse username or email and password. Swagger obtains and attaches the JWT automatically.",
+        "description": (
+            "Enter your SalonPulse username or email and password. "
+            "Swagger obtains and attaches the JWT automatically."
+        ),
     }
+
+    public_paths = {
+        "/api/auth/login",
+        "/api/auth/token",
+        "/api/health",
+    }
+
     for path, path_item in schema.get("paths", {}).items():
-        if not path.startswith("/api/") or path in {
-            "/api/auth/login",
-            "/api/auth/token",
-            "/api/health",
-        }:
+        if not path.startswith("/api/") or path in public_paths:
             continue
+
         for operation in path_item.values():
             if isinstance(operation, dict) and "responses" in operation:
                 operation["security"] = [{"BearerAuth": []}]
+
     app.openapi_schema = schema
     return app.openapi_schema
 
 
 app.openapi = custom_openapi
 
-
-# Compatibility routes preserve the former /api/* contract for scripts/integrations.
-# The browser app now uses /api/owner/* and /api/barber/* paths; legacy entries are
-# intentionally excluded from OpenAPI to avoid duplicate, role-ambiguous documentation.
-for legacy_router in (
+# Compatibility routes preserve the former /api/* contract for scripts and
+# integrations. They are hidden from OpenAPI to avoid duplicate documentation.
+LEGACY_ROUTERS = (
     legacy_catalog.router,
     legacy_customers.router,
     legacy_visits.router,
     legacy_notifications.router,
     legacy_management.router,
-):
-    app.include_router(legacy_router, include_in_schema=False)
+)
+
+for router in LEGACY_ROUTERS:
+    app.include_router(router, include_in_schema=False)
