@@ -1,6 +1,6 @@
 # SalonPulse
 
-SalonPulse is a salon operations demo built with **FastAPI**, **SQLAlchemy**, **Pydantic**, **Supabase PostgreSQL/SQLite**, and a **Next.js production frontend**. A legacy static frontend remains available as the FastAPI root-page fallback during the transition. The API supports authenticated owner/barber workspaces, service visits, visit version history, customer feedback, barber-specific notifications and owner reporting. Messaging is mock-only; it does not send WhatsApp messages.
+SalonPulse is a salon operations demo built with **FastAPI**, **SQLAlchemy**, **Pydantic**, **Supabase PostgreSQL**, and a **Next.js production frontend**. A legacy static frontend remains available as the FastAPI root-page fallback during the transition. The API supports authenticated owner/barber workspaces, service visits, visit version history, customer feedback, barber-specific notifications and owner reporting. Messaging is mock-only; it does not send WhatsApp messages.
 
 ## Features
 
@@ -10,7 +10,7 @@ SalonPulse is a salon operations demo built with **FastAPI**, **SQLAlchemy**, **
 - Latest-visit-only editing with before/after audit snapshots
 - Customer feedback tied to its visit and barber-scoped notifications
 - Owner-only reporting, recovery tasks, staff listing and audit logs
-- Supabase PostgreSQL in production; local SQLite for development
+- Supabase PostgreSQL is the only supported database in every environment
 - Interactive API documentation at `/docs`
 - API tests and JavaScript syntax checks in GitHub Actions
 
@@ -26,7 +26,6 @@ backend/app/
   dependencies.py             # Signed-in user, owner and barber access checks
   middleware.py              # Authentication and rate-limiting middleware
   security.py                # Password hashing and bearer tokens
-  seed.py                    # Local fictional demo seed data
   common/
     auth/route.py             # Shared login, /me and password change
     system/route.py           # Health and frontend route
@@ -70,7 +69,6 @@ backend/app/
       messages.py
       insights.py
       staff.py
-      demo.py
   owner/
     home/                     # Dashboard and bootstrap payload
     finance/                  # Revenue/ticket and store/employee totals
@@ -84,7 +82,6 @@ backend/app/
     audit/                     # Internal audit history
     staff/                     # Staff accounts
     ratings/                   # Business-wide interaction ratings
-    demo/                      # Local-only demo reset
   barber/
     home/                      # Personal dashboard and bootstrap
     catalog/                   # Assigned branch and services
@@ -132,18 +129,18 @@ cp .env.example .env
 uvicorn app.main:app --reload --env-file .env
 ```
 
-Open the frontend at http://127.0.0.1:8000, API docs at http://127.0.0.1:8000/docs, and health check at http://127.0.0.1:8000/api/health. With `DATABASE_URL=` left blank, SQLite is created under `backend/salonpulse.db` and seeded locally. Demo reset is intentionally disabled on the persistent PostgreSQL database.
+Open the frontend at http://127.0.0.1:8000, API docs at http://127.0.0.1:8000/docs, and health check at http://127.0.0.1:8000/api/health. Local application runs connect directly to the configured Supabase PostgreSQL database. There is no local database, automatic schema creation, or demo-data reset.
 
 ## Environment configuration
 
-- `DATABASE_URL`: leave blank for local SQLite; Vercel requires a Supabase PostgreSQL connection URL. Prefer the transaction pooler for serverless deployments.
-- `APP_AUTH_SECRET`: local-only sample value in `.env.example`; set a long, unique secret in Vercel Project Settings for production. Never commit a live secret.
+- `DATABASE_URL`: required in every environment and must point to the Supabase PostgreSQL database. Prefer the transaction pooler for serverless deployments.
+- `APP_AUTH_SECRET`: required in every environment. Set a long, unique secret locally and in Vercel Project Settings. Never commit a live secret.
 - `TOKEN_TTL_SECONDS`: bearer-token lifetime; defaults to 8 hours.
 - `PBKDF2_ITERATIONS`: password-hashing work factor; defaults to 420,000.
 
-For production, configure `DATABASE_URL` and `APP_AUTH_SECRET` in Vercel, then deploy. Login and API rate limits are shared across serverless instances using a private PostgreSQL table in Supabase; apply `supabase/migrations/20261212000000_postgres_rate_limit_buckets.sql` before enabling authenticated traffic. The rate-limit table is stored in the non-exposed `private` schema and is not accessible to the Supabase `anon` or `authenticated` API roles. Local SQLite development continues to use a bounded in-process fallback. The serverless startup deliberately does not call `create_all()` or seed PostgreSQL tables.
+For production, configure `DATABASE_URL` and `APP_AUTH_SECRET` in Vercel, then deploy. Login and API rate limits are shared across serverless instances using a private PostgreSQL table in Supabase; apply `supabase/migrations/20261212000000_postgres_rate_limit_buckets.sql` before enabling authenticated traffic. The rate-limit table is stored in the non-exposed `private` schema and is not accessible to the Supabase `anon` or `authenticated` API roles. Rate limiting always uses Supabase PostgreSQL; there is no in-memory or local database fallback. The serverless startup deliberately does not call `create_all()` or seed PostgreSQL tables.
 
-All application schema changes are applied using the checked-in migrations under `supabase/migrations/`. Review and apply the complete migration sequence to a new Supabase project before using the owner/barber APIs; do not run the local demo seed against production data.
+All application schema changes are applied using the checked-in migrations under `supabase/migrations/`. Review and apply the complete migration sequence to a new Supabase project before using the owner/barber APIs; there is no local demo seed or reset workflow.
 
 ## Tests
 

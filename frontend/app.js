@@ -60,7 +60,6 @@ function panelApiPath(path) {
   else if (role === "owner" && pathname === "/api/messages") mapped = "/api/owner/messages";
   else if (role === "owner" && pathname === "/api/audit-logs") mapped = "/api/owner/audit-logs";
   else if (role === "owner" && pathname === "/api/staff-users") mapped = "/api/owner/staff-users";
-  else if (role === "owner" && pathname === "/api/demo/reset") mapped = "/api/owner/demo/reset";
   if (!mapped || typeof mapped !== "string") return path;
   return mapped + query;
 }
@@ -1142,12 +1141,5 @@ async function updateTask(id) {
   } catch(e) { toast(e.message); }
 }
 window.updateTask = updateTask;
-$("#reset").onclick = async () => {
-  if (!confirm("Reset all demo data to the fictional sample? This removes records added in this demo.")) return;
-  try {
-    await api("/api/demo/reset",{method:"POST"});
-    await load();
-    toast("Demo data reset");
-  } catch(e) { toast(e.message); }
-};
+
 initAuth();

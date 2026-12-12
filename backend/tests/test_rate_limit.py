@@ -3,19 +3,6 @@ import asyncio
 import app.middleware as middleware
 
 
-def test_local_rate_limit_enforces_limit_and_clears_successful_login(monkeypatch):
-    monkeypatch.setattr(middleware, "DATABASE_URL", "sqlite:///test.db")
-    middleware._local_hits.clear()
-    key = "salonpulse:rl:login:127.0.0.1"
-
-    assert middleware._is_rate_limited_local(key, limit=2, window=60) is False
-    assert middleware._is_rate_limited_local(key, limit=2, window=60) is False
-    assert middleware._is_rate_limited_local(key, limit=2, window=60) is True
-
-    middleware._clear_login_failures_local(key)
-    assert middleware._is_rate_limited_local(key, limit=2, window=60) is False
-
-
 def test_postgres_rate_limit_uses_hashed_key_and_atomic_upsert(monkeypatch):
     statements = []
 
