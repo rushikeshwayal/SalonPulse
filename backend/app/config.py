@@ -53,10 +53,3 @@ AUTH_SECRET = AUTH_SECRET or "local-development-only-not-for-production"
 
 TOKEN_TTL_SECONDS = int(os.getenv("TOKEN_TTL_SECONDS", str(8 * 60 * 60)))
 PBKDF2_ITERATIONS = int(os.getenv("PBKDF2_ITERATIONS", "420000"))
-
-
-RATE_LIMIT_REDIS_URL = os.getenv("RATE_LIMIT_REDIS_URL")
-if os.getenv("VERCEL") == "1" and not RATE_LIMIT_REDIS_URL:
-    raise RuntimeError(
-        "RATE_LIMIT_REDIS_URL is required on Vercel so rate limits are shared across serverless instances."
-    )
