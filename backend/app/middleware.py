@@ -1,30 +1,22 @@
 """Authentication and database-backed rate limiting middleware.
 
-PostgreSQL stores shared counters so limits are consistent across Vercel
-serverless instances. Local SQLite development uses a bounded in-process
-fallback; production never silently falls back to per-instance counters.
+Supabase PostgreSQL stores shared counters across application instances.
 """
 
 from __future__ import annotations
 
 import hashlib
-import time
-from collections import defaultdict, deque
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from .config import DATABASE_URL
 from .database import SessionLocal
 from .models import Barber, Branch, OrganizationMembership, StaffUser
 from .security import actor_view, verify_access_token
 
-_LOGIN_LIMIT = 5
-_LOGIN_WINDOW_SECONDS = 15 * 60
 _API_LIMIT = 120
 _API_WINDOW_SECONDS = 60
-_local_hits: dict[str, deque[float]] = defaultdict(deque)
 _last_db_cleanup = 0.0
 _DB_CLEANUP_INTERVAL_SECONDS = 60
 
@@ -34,28 +26,6 @@ def _key_digest(key: str) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
-def _is_postgres() -> bool:
-    return DATABASE_URL.startswith(("postgresql://", "postgresql+psycopg://"))
-
-
-def _is_rate_limited_local(key: str, limit: int, window: int) -> bool:
-    """Bounded in-process limiter for local SQLite development only."""
-    now = time.monotonic()
-    hits = _local_hits[key]
-    while hits and hits[0] <= now - window:
-        hits.popleft()
-    if len(hits) >= limit:
-        return True
-    hits.append(now)
-    if len(_local_hits) > 10_000:
-        expired_before = now - max(_LOGIN_WINDOW_SECONDS, _API_WINDOW_SECONDS)
-        for old_key in list(_local_hits):
-            queue = _local_hits[old_key]
-            while queue and queue[0] <= expired_before:
-                queue.popleft()
-            if not queue:
-                _local_hits.pop(old_key, None)
-    return False
 
 
 def _is_rate_limited_postgres(key: str, limit: int, window: int) -> bool:
@@ -66,6 +36,7 @@ def _is_rate_limited_postgres(key: str, limit: int, window: int) -> bool:
     """
     global _last_db_cleanup
     digest = _key_digest(key)
+    import time
     now = time.monotonic()
 
     with SessionLocal() as db:
@@ -107,19 +78,12 @@ def _is_rate_limited_postgres(key: str, limit: int, window: int) -> bool:
 
 
 async def _is_rate_limited(key: str, limit: int, window: int) -> bool:
-    """Return true when the shared production or local development limit is hit."""
-    if _is_postgres():
-        try:
-            return _is_rate_limited_postgres(key, limit, window)
-        except Exception:
-            # Fail closed: missing migration or database outage must not bypass
-            # login/API protections. /api/health remains available for diagnosis.
-            return True
-    return _is_rate_limited_local(key, limit, window)
-
-
-def _clear_login_failures_local(key: str) -> None:
-    _local_hits.pop(key, None)
+    """Use the shared Supabase PostgreSQL limiter; fail closed on database errors."""
+    try:
+        return _is_rate_limited_postgres(key, limit, window)
+    except Exception:
+        # Missing migration or database outage must not bypass API protections.
+        return True
 
 
 def _clear_login_failures_postgres(key: str) -> None:
@@ -132,15 +96,11 @@ def _clear_login_failures_postgres(key: str) -> None:
 
 
 async def _clear_login_failures(key: str) -> None:
-    if _is_postgres():
-        try:
-            _clear_login_failures_postgres(key)
-        except Exception:
-            # A successful login should not be converted into an error solely
-            # because best-effort counter cleanup failed.
-            pass
-    else:
-        _clear_login_failures_local(key)
+    try:
+        _clear_login_failures_postgres(key)
+    except Exception:
+        # A successful login should not fail solely because counter cleanup failed.
+        pass
 
 
 def install_auth_middleware(app: FastAPI) -> None:
