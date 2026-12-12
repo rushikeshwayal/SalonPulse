@@ -6,6 +6,7 @@ Supabase PostgreSQL stores shared counters across application instances.
 from __future__ import annotations
 
 import hashlib
+import time
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -36,7 +37,6 @@ def _is_rate_limited_postgres(key: str, limit: int, window: int) -> bool:
     """
     global _last_db_cleanup
     digest = _key_digest(key)
-    import time
     now = time.monotonic()
 
     with SessionLocal() as db:
@@ -107,6 +107,10 @@ def install_auth_middleware(app: FastAPI) -> None:
     @app.middleware("http")
     async def require_login(request: Request, call_next):
         path = request.url.path
+        # CORS preflight requests must not depend on authentication or the database.
+        if request.method == "OPTIONS":
+            return await call_next(request)
+
         public_paths = {
             "/", "/api/health", "/api/auth/login", "/api/auth/token", "/docs",
             "/docs/oauth2-redirect", "/redoc", "/openapi.json",
@@ -128,7 +132,7 @@ def install_auth_middleware(app: FastAPI) -> None:
                     headers={"Retry-After": str(_API_WINDOW_SECONDS)},
                 )
 
-        if path in public_paths or path.startswith("/static/") or request.method == "OPTIONS":
+        if path in public_paths or path.startswith("/static/"):
             return await call_next(request)
 
         auth_header = request.headers.get("authorization", "")
