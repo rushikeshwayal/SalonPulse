@@ -15,6 +15,7 @@ os.environ.setdefault("APP_AUTH_SECRET", "test-only-secret-for-smoke-tests")
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app import middleware
 
 
 client = TestClient(app)
@@ -48,3 +49,13 @@ def test_openapi_contains_bearer_authentication():
     schema = response.json()
     assert "BearerAuth" in schema["components"]["securitySchemes"]
     assert "/api/auth/login" in schema["paths"]
+
+
+def test_options_preflight_does_not_use_database_rate_limiter(monkeypatch):
+    async def fail_if_called(*args, **kwargs):
+        raise AssertionError("OPTIONS requests must bypass the database rate limiter")
+
+    monkeypatch.setattr(middleware, "_is_rate_limited", fail_if_called)
+    response = client.options("/api/health")
+
+    assert response.status_code != 429
