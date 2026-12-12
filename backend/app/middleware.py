@@ -152,16 +152,11 @@ def install_auth_middleware(app: FastAPI) -> None:
             "/docs/oauth2-redirect", "/redoc", "/openapi.json",
         }
         client_ip = request.client.host if request.client else "unknown"
-        login_key = f"salonpulse:rl:login:{client_ip}"
-
-        if path in {"/api/auth/login", "/api/auth/token"}:
-            if await _is_rate_limited(login_key, _LOGIN_LIMIT, _LOGIN_WINDOW_SECONDS):
-                return JSONResponse(
-                    status_code=429,
-                    content={"detail": "Too many sign-in attempts. Try again in 15 minutes."},
-                    headers={"Retry-After": str(_LOGIN_WINDOW_SECONDS)},
-                )
-        elif path not in public_paths and not path.startswith("/static/"):
+        # TEMPORARY: Login throttling is bypassed while we correct the shared
+        # proxy-IP keying behavior. Keep the general authenticated API limiter
+        # enabled. Reintroduce per-account + trusted-client-IP login protection
+        # before treating this as a long-term production configuration.
+        if path not in public_paths and not path.startswith("/static/"):
             authorization = request.headers.get("authorization", "")
             token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
             identity = hashlib.sha256(token.encode()).hexdigest() if token else client_ip
@@ -174,10 +169,7 @@ def install_auth_middleware(app: FastAPI) -> None:
                 )
 
         if path in public_paths or path.startswith("/static/") or request.method == "OPTIONS":
-            response = await call_next(request)
-            if path in {"/api/auth/login", "/api/auth/token"} and response.status_code == 200:
-                await _clear_login_failures(login_key)
-            return response
+            return await call_next(request)
 
         auth_header = request.headers.get("authorization", "")
         token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
