@@ -11,16 +11,13 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 
 from . import models as _models  # noqa: F401
-from .config import DATABASE_URL, FRONTEND_DIR
-from .database import Base, SessionLocal, engine, get_db
+from .config import FRONTEND_DIR
+from .database import get_db
 from .middleware import install_auth_middleware
 from .models import (
     AuditLog, Barber, Branch, Customer, CustomerRating, Feedback, MessageLog,
     RecoveryTask, StaffUser, Visit, VisitService,
 )
-from .security import hash_password
-from .seed import seed
-from .sqlite_migrations import upgrade_local_sqlite_schema
 from .common.auth.route import router as auth_router
 from .common.system.route import router as system_router
 from .owner.home.route import router as owner_home_router
@@ -35,7 +32,6 @@ from .owner.messages.route import router as owner_messages_router
 from .owner.audit.route import router as owner_audit_router
 from .owner.staff.route import router as owner_staff_router
 from .owner.ratings.route import router as owner_ratings_router
-from .owner.demo.route import router as owner_demo_router
 from .barber.home.route import router as barber_home_router
 from .barber.catalog.route import router as barber_catalog_router
 from .barber.customers.route import router as barber_customers_router
@@ -63,7 +59,6 @@ OPENAPI_TAGS = [
     {"name": "Owner / Audit", "description": "Internal audit history restricted to owner accounts."},
     {"name": "Owner / Staff", "description": "Staff accounts and assignments."},
     {"name": "Owner / Customer Ratings", "description": "Business-wide customer interaction ratings recorded by staff."},
-    {"name": "Owner / Demo Tools", "description": "Local fictional demo tools; disabled for production data."},
     {"name": "Barber / Home", "description": "Personal barber summary and barber workspace bootstrap."},
     {"name": "Barber / Reference Data", "description": "Assigned barber reference data and service catalogue."},
     {"name": "Barber / Customers", "description": "Customer list limited to customers this barber personally served."},
@@ -90,7 +85,7 @@ for panel_router in (
     owner_home_router, owner_finance_router, owner_catalog_router, owner_customers_router,
     owner_visits_router, owner_feedback_router, owner_recovery_router, owner_insights_router,
     owner_messages_router, owner_audit_router, owner_staff_router, owner_ratings_router,
-    owner_demo_router, barber_home_router, barber_catalog_router, barber_customers_router,
+    barber_home_router, barber_catalog_router, barber_customers_router,
     barber_visits_router, barber_notifications_router, barber_ratings_router,
 ):
     app.include_router(panel_router)
@@ -137,13 +132,3 @@ for legacy_router in (legacy_catalog.router, legacy_customers.router, legacy_vis
     app.include_router(legacy_router, include_in_schema=False)
 
 
-@app.on_event("startup")
-def startup() -> None:
-    # Local SQLite is self-contained, so create/seed its demo schema on startup.
-    # Production Postgres is managed by checked-in Supabase migrations; avoid schema
-    # introspection and demo-seed queries on every serverless cold start.
-    if DATABASE_URL.startswith("sqlite:"):
-        Base.metadata.create_all(bind=engine)
-        upgrade_local_sqlite_schema(engine)
-        with SessionLocal() as db:
-            seed(db)
