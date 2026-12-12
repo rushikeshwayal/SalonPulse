@@ -14,14 +14,12 @@ class Base(DeclarativeBase):
     """Base class for all ORM models."""
 
 
-_engine_options: dict = {"pool_pre_ping": True}
-if DATABASE_URL.startswith("sqlite:"):
-    _engine_options["connect_args"] = {"check_same_thread": False}
-else:
-    # Supabase transaction pooler: avoid server-side prepared statement reuse.
-    _engine_options["connect_args"] = {"prepare_threshold": None}
-
-engine = create_engine(DATABASE_URL, **_engine_options)
+# Supabase transaction pooler: avoid server-side prepared statement reuse.
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    connect_args={"prepare_threshold": None},
+)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
