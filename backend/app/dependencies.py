@@ -1,25 +1,45 @@
-"""FastAPI dependencies for the current user and owner-only operations."""
+"""Authentication and role-based authorization dependencies."""
 
+from typing import Any
 from fastapi import Depends, HTTPException, Request
 
+User = dict[str, Any]
 
-def get_current_user(request: Request) -> dict:
+
+def get_current_user(request: Request) -> User:
+    """Return the authenticated user from the current request."""
     user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(status_code=401, detail="Please sign in to continue.")
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Please sign in to continue.",
+        )
+
     return user
 
 
-def require_owner(user: dict = Depends(get_current_user)) -> dict:
-    if user["role"] != "owner":
-        raise HTTPException(status_code=403, detail="Owner access required.")
+def require_owner(
+    user: User = Depends(get_current_user),
+) -> User:
+    """Allow access only to authenticated owners."""
+    if user.get("role") != "owner":
+        raise HTTPException(
+            status_code=403,
+            detail="Owner access required.",
+        )
+
     return user
 
-def require_barber(user: dict = Depends(get_current_user)) -> dict:
-    """Require a signed-in barber account for barber-panel APIs."""
-    if user["role"] != "barber":
-        raise HTTPException(status_code=403, detail="Barber access required.")
-    if not user.get("barber_id"):
-        raise HTTPException(status_code=403, detail="This account is not assigned to a barber.")
-    return user
 
+def require_barber(
+    user: User = Depends(get_current_user),
+) -> User:
+    """Allow access only to assigned barber accounts."""
+    if user.get("role") != "barber" or not user.get("barber_id"):
+        raise HTTPException(
+            status_code=403,
+            detail="Barber access required.",
+        )
+
+    return user
